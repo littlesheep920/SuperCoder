@@ -1,0 +1,6 @@
+# Optional extras for the report agent.
+#
+# `python-docx` renders a stored report as a Word file. It is not in the base
+# requirements because only the DOCX export needs it; without it that route answers
+# 503 with a reason, and the Markdown export is unaffected.
+python-docx>=1.1.0

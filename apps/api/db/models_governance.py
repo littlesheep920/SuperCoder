@@ -27,7 +27,18 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.mysql import BIGINT, CHAR, DATETIME, INTEGER, JSON, SMALLINT, TEXT, VARCHAR
+from sqlalchemy.dialects.mysql import (
+    BIGINT,
+    CHAR,
+    DATETIME,
+    INTEGER,
+    JSON,
+    MEDIUMTEXT,
+    NUMERIC,
+    SMALLINT,
+    TEXT,
+    VARCHAR,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .models_resource import Base, MYSQL_TABLE_OPTIONS
@@ -1218,3 +1229,55 @@ class AuthorizationGrantProjection(Base):
         "version_id_col": row_version,
         "version_id_generator": lambda current: (current or 0) + 1,
     }
+
+class GeneratedReport(Base):
+    """One report produced by the built-in report agent.
+
+    Kept so the question "which model, from which input, made this document" stays answerable.
+    The input text is stored because a report cannot be re-read without it; the hashes are
+    stored because they are what a reader verifies a copy against.
+    """
+
+    __tablename__ = "generated_report"
+    __table_args__ = (
+        CheckConstraint(
+            "public_id REGEXP '^[0-9A-HJKMNP-TV-Z]{26}$'",
+            name="ck_generated_report_public_id",
+        ),
+        CheckConstraint(
+            "source_kind IN ('freeform', 'structured', 'upstream_agent')",
+            name="ck_generated_report_source_kind",
+        ),
+        CheckConstraint(
+            "source_hash LIKE 'sha256:%' AND report_hash LIKE 'sha256:%'",
+            name="ck_generated_report_hash",
+        ),
+        Index("idx_generated_report_created", "created_at", "id"),
+        Index("idx_generated_report_requester", "requested_by", "created_at"),
+        Index("idx_generated_report_source_hash", "source_hash"),
+    )
+
+    id: Mapped[int] = mapped_column(
+        BIGINT(unsigned=True), primary_key=True, autoincrement=True
+    )
+    public_id: Mapped[str] = mapped_column(CHAR(26), nullable=False)
+    requested_by: Mapped[str] = mapped_column(VARCHAR(160), nullable=False)
+
+    source_kind: Mapped[str] = mapped_column(VARCHAR(32), nullable=False)
+    source_text: Mapped[str] = mapped_column(MEDIUMTEXT, nullable=False)
+    source_hash: Mapped[str] = mapped_column(VARCHAR(80), nullable=False)
+
+    title: Mapped[str] = mapped_column(VARCHAR(300), nullable=False)
+    report_markdown: Mapped[str] = mapped_column(MEDIUMTEXT, nullable=False)
+    report_hash: Mapped[str] = mapped_column(VARCHAR(80), nullable=False)
+
+    llm_provider: Mapped[str] = mapped_column(VARCHAR(64), nullable=False)
+    model_id: Mapped[str] = mapped_column(VARCHAR(120), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(VARCHAR(64), nullable=False)
+    temperature: Mapped[float] = mapped_column(NUMERIC(4, 2), nullable=False, server_default=text("0.00"))
+
+    prompt_tokens: Mapped[int | None] = mapped_column(INTEGER(unsigned=True), nullable=True)
+    completion_tokens: Mapped[int | None] = mapped_column(INTEGER(unsigned=True), nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(BIGINT(unsigned=True), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DATETIME(fsp=6), nullable=False)

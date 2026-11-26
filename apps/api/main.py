@@ -19,6 +19,7 @@ from .routers import (
     discovery,
     draft_commit,
     export,
+    reports,
     workflows,
     governance,
     registration,
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app.include_router(draft_commit.router, prefix=prefix)
     app.include_router(export.router, prefix=prefix)
     app.include_router(workflows.router, prefix=prefix)
+    app.include_router(reports.router, prefix=prefix)
     return app
 
 

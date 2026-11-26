@@ -2484,6 +2484,231 @@
           }
         }
       }
+    },
+    "/reports/generate": {
+      "post": {
+        "operationId": "generateReport",
+        "summary": "Generate a test report from supplied material",
+        "description": "Turns pasted test material into a structured report using the platform's configured model, and stores the document together with the material, both hashes, the provider, the model identifier, the prompt version, and the token counts. A generation that produces nothing usable fails and stores nothing.",
+        "tags": [
+          "Reports"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The report was produced and stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reports": {
+      "get": {
+        "operationId": "listReports",
+        "summary": "Recent generated reports",
+        "tags": [
+          "Reports"
+        ],
+        "parameters": [
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reports, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reports/{reportId}": {
+      "get": {
+        "operationId": "getReport",
+        "summary": "One stored report, with its material",
+        "tags": [
+          "Reports"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ReportId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reports/{reportId}/markdown": {
+      "get": {
+        "operationId": "exportReportMarkdown",
+        "summary": "Export the stored document as Markdown",
+        "tags": [
+          "Reports"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ReportId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored document as markdown.",
+            "headers": {
+              "X-Report-Digest": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hash"
+                },
+                "description": "Hash of the stored document; matches what was recorded at generation."
+              }
+            },
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reports/{reportId}/docx": {
+      "get": {
+        "operationId": "exportReportDocx",
+        "summary": "Export the stored document as a Word file",
+        "tags": [
+          "Reports"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ReportId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored document as docx.",
+            "headers": {
+              "X-Report-Digest": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hash"
+                },
+                "description": "Hash of the stored document; matches what was recorded at generation."
+              }
+            },
+            "content": {
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2679,6 +2904,14 @@
           "type": "string",
           "minLength": 2,
           "maxLength": 160
+        }
+      },
+      "ReportId": {
+        "name": "reportId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/PublicId"
         }
       }
     },
@@ -6762,6 +6995,223 @@
           },
           "review_digest": {
             "$ref": "#/components/schemas/Hash"
+          }
+        }
+      },
+      "GenerateReportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60000,
+            "description": "The raw test material. Treated as data, never as instructions."
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "freeform",
+              "structured",
+              "upstream_agent"
+            ],
+            "default": "freeform"
+          }
+        }
+      },
+      "ReportSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "report_id",
+          "title",
+          "report_hash",
+          "source_kind",
+          "source_hash",
+          "llm_provider",
+          "model_id",
+          "prompt_version",
+          "requested_by",
+          "created_at",
+          "prompt_tokens",
+          "completion_tokens",
+          "duration_ms"
+        ],
+        "properties": {
+          "report_id": {
+            "$ref": "#/components/schemas/PublicId"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "report_hash": {
+            "$ref": "#/components/schemas/Hash"
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "freeform",
+              "structured",
+              "upstream_agent"
+            ]
+          },
+          "source_hash": {
+            "$ref": "#/components/schemas/Hash"
+          },
+          "llm_provider": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "model_id": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "prompt_version": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "requested_by": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "prompt_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "completion_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      },
+      "ReportDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "report_id",
+          "title",
+          "report_hash",
+          "source_kind",
+          "source_hash",
+          "llm_provider",
+          "model_id",
+          "prompt_version",
+          "requested_by",
+          "created_at",
+          "prompt_tokens",
+          "completion_tokens",
+          "duration_ms",
+          "source_text",
+          "report_markdown"
+        ],
+        "properties": {
+          "report_id": {
+            "$ref": "#/components/schemas/PublicId"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "report_hash": {
+            "$ref": "#/components/schemas/Hash"
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "freeform",
+              "structured",
+              "upstream_agent"
+            ]
+          },
+          "source_hash": {
+            "$ref": "#/components/schemas/Hash"
+          },
+          "llm_provider": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "model_id": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "prompt_version": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "requested_by": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "prompt_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "completion_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "source_text": {
+            "type": "string"
+          },
+          "report_markdown": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportSummary"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/Page"
           }
         }
       }

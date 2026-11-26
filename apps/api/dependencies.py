@@ -14,6 +14,8 @@ from .application.version_editor import VersionEditorService
 from .application.draft_comparer import DraftComparer
 from .application.diffs import DiffService
 from .application.export import ExportService
+from .application.report_service import ReportService
+from .application.report_store import SqlReportStore
 from .application.review import ReviewService
 from .application.workflow_runs import WorkflowRunService
 from .application.workflow_executor import WorkflowExecutor
@@ -114,6 +116,9 @@ class Container:
     #: Advances workflow runs for the worker. Needs persistence, so it is absent without MySQL
     #: and the worker then leaves the workflow queue alone.
     workflow_executor: object | None = None
+    # Generates and stores test reports. Needs a model and persistence, so it is
+    # absent without MySQL; the endpoints then fail closed.
+    reports: object | None = None
     mysql_engine: object = None
 
 
@@ -214,6 +219,13 @@ def build_container(settings: Settings | None = None) -> Container:
             None if not settings.mysql.enabled else WorkflowRunService(uow_factory)
         ),
         review=None if not settings.mysql.enabled else ReviewService(uow_factory),
+        # The report agent needs both a model and somewhere to store what it produced. Without
+        # either, the service is absent and the endpoint says so rather than pretending.
+        reports=(
+            None
+            if not settings.mysql.enabled
+            else ReportService(llm, SqlReportStore(uow_factory))
+        ),
         # The executor re-hashes each node's files from the same checkout export reads, so a
         # run never delivers a version whose files no longer match what was reviewed.
         workflow_executor=(

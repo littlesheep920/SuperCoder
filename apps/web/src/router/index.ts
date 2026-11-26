@@ -12,6 +12,7 @@ import RegistrationDraftView from "../views/RegistrationDraftView.vue";
 import JobsView from "../views/JobsView.vue";
 import AuditLogView from "../views/AuditLogView.vue";
 import WorkflowRunsView from "../views/WorkflowRunsView.vue";
+import ReportView from "../views/ReportView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -34,6 +35,8 @@ export const router = createRouter({
     // Workflow runs and their reviews. A run's snapshot is what it pinned, not the
     // definition as it reads today, so the screen shows the snapshot.
     { path: "/workflows", component: WorkflowRunsView },
+    // Report generation: paste material, get a stored report with a checkable hash, export it.
+    { path: "/reports", component: ReportView },
     // Governance history. The hash chain is checked client-side per page, so a
     // break is visible without trusting the server to volunteer it.
     { path: "/audit", component: AuditLogView },

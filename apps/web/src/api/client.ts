@@ -25,6 +25,7 @@ import type {
   WorkflowDefinition,
   WorkflowRunReview,
   WorkflowRunSummary,
+  GeneratedReport,
 } from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "/v1";
@@ -432,5 +433,51 @@ export const api = {
       method: "POST",
       headers: { "Idempotency-Key": `console-cancel-${runId}-${Date.now()}` },
     }),
+
+
+  // ---------------------------------------------------------------- reports
+
+  generateReport: (source: string, sourceKind = "freeform") =>
+    request<GeneratedReport>("/reports/generate", {
+      method: "POST",
+      body: JSON.stringify({ source, source_kind: sourceKind }),
+    }),
+
+  listReports: (params: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request<ListResponse<GeneratedReport>>(`/reports${qs ? `?${qs}` : ""}`);
+  },
+
+  getReport: (reportId: string) => request<GeneratedReport>(`/reports/${reportId}`),
+
+  /** Downloads a report export. `format` is "markdown" or "docx". */
+  downloadReport: async (reportId: string, format: "markdown" | "docx"): Promise<ExportDownload> => {
+    const headers = new Headers();
+    const token = getToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const response = await fetch(`${BASE}/reports/${reportId}/${format}`, { headers });
+    if (!response.ok) {
+      // Surface the server's reason: a 503 means Word export is unavailable, not that the
+      // report is missing.
+      let detail = `HTTP ${response.status}`;
+      try {
+        const body = await response.json();
+        detail = body.detail ?? body.title ?? detail;
+      } catch {
+        /* keep the status line */
+      }
+      throw new Error(detail);
+    }
+    const blob = await response.blob();
+    const digest = response.headers.get("X-Report-Digest") ?? "";
+    return {
+      blob,
+      filename: `${reportId}.${format === "markdown" ? "md" : "docx"}`,
+      digest,
+      // A report export carries no lossy-mapping warnings; the field exists because the type is
+      // shared with resource export, and an empty list is the truthful value here.
+      warningCodes: [],
+    };
+  },
 
 };

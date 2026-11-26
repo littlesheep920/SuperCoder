@@ -475,3 +475,24 @@ export interface WorkflowRunReview {
   notes: string[];
   review_digest: string;
 }
+
+// ---------------------------------------------------------------- reports
+
+/** A stored report. The detail form also carries the material and the document. */
+export interface GeneratedReport {
+  report_id: string;
+  title: string;
+  report_hash: string;
+  source_kind: string;
+  source_hash: string;
+  llm_provider: string;
+  model_id: string;
+  prompt_version: string;
+  requested_by: string;
+  created_at: string;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  duration_ms: number | null;
+  source_text?: string;
+  report_markdown?: string;
+}

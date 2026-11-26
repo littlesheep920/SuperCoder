@@ -40,6 +40,7 @@ services:
       # required: the API maps six tables that only 0002 creates.
       - ./infra/migrations/0001_stage0_contract.sql:/docker-entrypoint-initdb.d/0001_stage0_contract.sql:ro
       - ./infra/migrations/0002_stage1_extensions.sql:/docker-entrypoint-initdb.d/0002_stage1_extensions.sql:ro
+      - ./infra/migrations/0003_generated_reports.sql:/docker-entrypoint-initdb.d/0003_generated_reports.sql:ro
     ports:
       # Local inspection only; never expose this in a shared environment.
       - "3306:3306"

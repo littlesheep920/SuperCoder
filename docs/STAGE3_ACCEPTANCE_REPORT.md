@@ -86,7 +86,7 @@ POST 导出（published 版本）
 ### 3.3 门禁
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py"   # 套件共 1054 项测试，须全部通过
+python -m unittest discover -s tests -p "test_*.py"   # 套件共 1102 项测试，须全部通过
 python scripts/validate_stage0.py --root .            # PASS
 python scripts/check_adapters.py                      # 9 份黄金文件一致
 python scripts/check_contract.py                      # 契约与实现一致
@@ -134,3 +134,19 @@ python scripts/check_adapters.py
 python scripts/check_contract.py
 python scripts/check_docs.py
 ```
+
+---
+
+## 附：新增迁移在已有数据卷上的行为（2026-11-26 实测）
+
+`docker-entrypoint-initdb.d` 只在**空数据目录**上执行，因此为一个已经初始化过的 MySQL 数据卷新增迁移文件（`0003_generated_reports.sql`）后，`docker compose up` **不会**建出新表，API 首次写入时才失败。
+
+实测确认：`SHOW TABLES` 中缺 `generated_report`，手动执行迁移脚本后恢复。
+
+**结论**：在已有数据卷的环境里新增迁移，必须手动应用一次：
+
+```bash
+docker compose exec -T mysql mysql -u root -p supercoder < infra/migrations/0003_generated_reports.sql
+```
+
+这是运维步骤，不是代码缺陷；但它值得写下来，因为失败发生在首次使用新功能时，而不是启动时。

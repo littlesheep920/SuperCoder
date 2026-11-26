@@ -8,3 +8,5 @@
 
 # Starlette's TestClient also needs an SSE client helper for streaming tests.
 httpx-sse==0.4.3
+# Word export for the report agent; exercised by tests/test_report_api.py.
+python-docx==1.1.2
