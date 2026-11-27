@@ -1,12 +1,13 @@
 {
   "schema_version": "1",
   "kind": "workflow",
-  "slug": "coursework",
-  "name": "课设工作流",
+  "slug": "demo-coursework",
+  "name": "Demo 课设工作流",
   "version": "1.0.0",
-  "description": "六阶段课设流程：确定选题、确定选型、软件仿真、硬件连接、测试数据、生成报告。每个阶段是人工完成点，由执行者确认后推进；报告生成使用本工作流沉淀的「内置报告 agent」。",
+  "description": "Example coursework workflow: six phases (topic, selection, simulation, wiring, test data, report), each a checkpoint the person walking the flow confirms. 示例资源，用于演示课设流程在平台上的记录方式。",
   "aliases": [],
   "tags": [
+    "demo",
     "coursework",
     "workflow"
   ],

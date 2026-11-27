@@ -353,7 +353,7 @@ class RealResourceTests(unittest.TestCase):
         self.assertEqual(
             compiled,
             {
-                "coursework",
+                "demo-coursework",
                 "example-data-change-review",
                 "example-dependency-upgrade-plan",
                 "example-incident-postmortem",
