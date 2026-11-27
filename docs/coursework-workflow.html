@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>课设工作流 · 平台沉淀与复用</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#1c2430; --line:#2a3340;
+  --text:#e2e8f0; --dim:#8fa3b8; --teal:#2dd4bf; --blue:#60a5fa;
+  --amber:#fbbf24; --violet:#a78bfa; --green:#4ade80;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--text);line-height:1.7;
+  font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  padding:32px 24px 64px;
+}
+.wrap{max-width:1180px;margin:0 auto}
+.mono{font-family:"Cascadia Code",Consolas,monospace}
+
+/* ---- page switcher ---- */
+.tabs{display:flex;gap:8px;margin-bottom:28px}
+.tab{
+  padding:9px 18px;border-radius:8px;border:1px solid var(--line);
+  background:var(--panel);color:var(--dim);cursor:pointer;font-size:14px;
+  transition:all .15s;
+}
+.tab:hover{color:var(--text);border-color:#3a4654}
+.tab.on{background:var(--teal);color:#062e29;border-color:var(--teal);font-weight:600}
+.page{display:none;animation:fade .18s ease}
+.page.on{display:block}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+h1{font-size:26px;font-weight:600;margin-bottom:8px}
+h2{font-size:17px;font-weight:600;margin:26px 0 12px;color:var(--text)}
+.lead{color:var(--dim);font-size:14.5px;margin-bottom:24px;max-width:900px}
+
+/* ---- stage chain ---- */
+.chain{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:32px 20px 20px;overflow-x:auto}
+.stages{display:flex;align-items:center;gap:0;min-width:860px}
+.stage{
+  flex:1;text-align:center;padding:14px 8px;border-radius:9px;
+  background:var(--panel2);border:1px solid var(--line);position:relative;
+}
+.stage .n{font-size:11px;color:var(--dim);letter-spacing:.5px}
+.stage .t{font-size:14px;font-weight:600;margin-top:3px}
+.arrow{width:26px;flex:0 0 26px;height:2px;background:var(--line);position:relative}
+.arrow::after{
+  content:"";position:absolute;right:-1px;top:-3px;
+  border-left:7px solid var(--line);border-top:4px solid transparent;border-bottom:4px solid transparent;
+}
+.return-wrap{margin-top:34px;position:relative}
+.return-svg{display:block;width:100%;height:78px}
+.ret-label{
+  text-align:center;margin-top:2px;font-size:14px;color:var(--violet);font-weight:600;
+}
+.ret-note{text-align:center;font-size:12.5px;color:var(--dim);margin-top:2px}
+
+/* ---- resources ---- */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:16px 18px}
+.card h3{font-size:14.5px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.card p{font-size:13px;color:var(--dim);line-height:1.65}
+.badge{
+  font-size:10.5px;padding:2px 7px;border-radius:5px;font-weight:600;
+  letter-spacing:.4px;white-space:nowrap;
+}
+.b-prompt{background:rgba(96,165,250,.15);color:var(--blue);border:1px solid rgba(96,165,250,.3)}
+.b-agent{background:rgba(167,139,250,.15);color:var(--violet);border:1px solid rgba(167,139,250,.3)}
+.b-live{background:rgba(74,222,128,.15);color:var(--green);border:1px solid rgba(74,222,128,.3)}
+.b-plan{background:rgba(251,191,36,.15);color:var(--amber);border:1px solid rgba(251,191,36,.3)}
+
+.sect-note{font-size:12.5px;color:var(--dim);margin:-4px 0 14px}
+
+/* ---- table ---- */
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+th,td{padding:11px 16px;text-align:left;font-size:13.5px;border-bottom:1px solid var(--line)}
+th{background:var(--panel2);color:var(--dim);font-weight:600;font-size:12.5px;letter-spacing:.3px}
+tr:last-child td{border-bottom:none}
+td.stage-name{font-weight:600;width:150px}
+td.used{color:var(--teal)}
+td.manual{color:var(--dim)}
+
+.callout{
+  background:var(--panel2);border-left:3px solid var(--teal);
+  border-radius:0 9px 9px 0;padding:14px 18px;margin-top:22px;font-size:13.5px;
+}
+.callout strong{color:var(--teal)}
+
+.foot{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);color:var(--dim);font-size:12.5px}
+.kv{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.kv span{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 11px;
+  font-size:12.5px;color:var(--dim);display:inline-flex;align-items:baseline;gap:8px}
+.kv span i{font-style:normal;color:var(--dim)}
+.kv span b{color:var(--text);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="tabs">
+    <button class="tab on" data-page="p1">1 · 工作流定义</button>
+    <button class="tab" data-page="p2">2 · 第一次课设的沉淀</button>
+    <button class="tab" data-page="p3">3 · 第二次课设的复用</button>
+  </div>
+
+  <!-- ============ PAGE 1 ============ -->
+  <section class="page on" id="p1">
+    <h1>课设工作流</h1>
+    <p class="lead">
+      一个课设从拿到题目到交付报告，固定走六个阶段。最后一步复盘不在链路末端，而是回到每一个阶段，
+      把这一轮做出来、下次还能用的东西沉淀成平台资源。
+    </p>
+
+    <div class="chain">
+      <div class="stages">
+        <div class="stage"><div class="n">阶段 1</div><div class="t">选题</div></div>
+        <div class="arrow"></div>
+        <div class="stage"><div class="n">阶段 2</div><div class="t">选型</div></div>
+        <div class="arrow"></div>
+        <div class="stage"><div class="n">阶段 3</div><div class="t">软件仿真</div></div>
+        <div class="arrow"></div>
+        <div class="stage"><div class="n">阶段 4</div><div class="t">硬件连接</div></div>
+        <div class="arrow"></div>
+        <div class="stage"><div class="n">阶段 5</div><div class="t">测试数据</div></div>
+        <div class="arrow"></div>
+        <div class="stage"><div class="n">阶段 6</div><div class="t">生成报告</div></div>
+      </div>
+
+      <div class="return-wrap">
+        <svg class="return-svg" viewBox="0 0 1140 78" preserveAspectRatio="none">
+          <defs>
+            <marker id="head" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
+              <path d="M0,0 L9,4.5 L0,9 z" fill="#a78bfa"/>
+            </marker>
+          </defs>
+          <!-- six upward arrows, one per stage centre -->
+          <!-- stage centres: 95, 285, 475, 665, 855, 1045 -->
+          <g stroke="#a78bfa" stroke-width="1.6" fill="none">
+            <path d="M95,34 L95,4"  marker-end="url(#head)"/>
+            <path d="M285,34 L285,4" marker-end="url(#head)"/>
+            <path d="M475,34 L475,4" marker-end="url(#head)"/>
+            <path d="M665,34 L665,4" marker-end="url(#head)"/>
+            <path d="M855,34 L855,4" marker-end="url(#head)"/>
+            <path d="M1045,34 L1045,4" marker-end="url(#head)"/>
+            <!-- the bus the arrows spring from -->
+            <path d="M95,34 L1045,34"/>
+          </g>
+        </svg>
+        <div class="ret-label">复盘</div>
+        <div class="ret-note">回看每个阶段，把这一轮可复用的做法沉淀为平台资源</div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>为什么复盘指向全部六段。</strong>
+      可复用的东西不只在动手的环节产生。选题时怎么判断题目能不能做、选型时按哪几列比较、
+      测试数据怎么记、报告怎么组织，每一段都会留下下一次用得上的东西。
+    </div>
+
+    <div class="kv">
+      <span><i>阶段数</i><b>6</b></span>
+      <span><i>复盘指向</i><b>每一个阶段</b></span>
+      <span><i>沉淀物类型</i><b>prompt / agent</b></span>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 2 ============ -->
+  <section class="page" id="p2">
+    <h1>第一次课设的沉淀</h1>
+    <p class="lead">
+      第一次做的是一个数字合成信号发生器。完整走完六个阶段后，在复盘环节把这一轮可复用的做法
+      整理成 prompt 与 agent，按平台规范登记、审核、发布。
+    </p>
+
+    <h2>Prompt</h2>
+    <p class="sect-note">静态规则，给定内容照做即可。</p>
+    <div class="grid">
+      <div class="card">
+        <h3>选题分析清单 <span class="badge b-prompt">prompt</span></h3>
+        <p>七个必答问题：输入是什么、输出是什么、要测什么指标、有几条技术路线、已有能力覆盖多少、时间够不够、最大风险是什么。有一条答不上来就不动手。</p>
+      </div>
+      <div class="card">
+        <h3>选型对比模板 <span class="badge b-prompt">prompt</span></h3>
+        <p>固定五列对比：成本、实现难度、风险、需求匹配度。结论必须写出「选 X 因为什么，不选 Y 因为什么」，理由引用表格，不能是感觉。</p>
+      </div>
+      <div class="card">
+        <h3>数据录入规范 <span class="badge b-prompt">prompt</span></h3>
+        <p>设定值 → 测量值 → 误差，三列固定。单位写表头，缺测的点写「未测」。误差必须能从测量值与设定值推出来。</p>
+      </div>
+      <div class="card">
+        <h3>达标判定规则 <span class="badge b-prompt">prompt</span></h3>
+        <p>先确认考核点，再逐点判定，标注临界点与异常点，最后给出通过／不通过／部分通过。禁止只报平均值或最大值。</p>
+      </div>
+    </div>
+
+    <h2>Agent</h2>
+    <p class="sect-note">需要判断的部分才做成 agent。</p>
+    <div class="grid">
+      <div class="card">
+        <h3>报告生成 agent <span class="badge b-agent">agent</span> <span class="badge b-live">已实现</span></h3>
+        <p>把测试材料整理成结构化测试报告，并记录材料哈希、模型、提示词版本与 token 用量。导出 Markdown 与 Word，文件哈希与入库记录一致。</p>
+      </div>
+      <div class="card">
+        <h3>踩坑记录整理 agent <span class="badge b-agent">agent</span> <span class="badge b-plan">设计完成</span></h3>
+        <p>判断一次调试记录是否值得长期保留，整理成「现象／原因／解法／如何提前发现」四段。偶发、不可复现、结论不明确的条目不收录。</p>
+      </div>
+      <div class="card">
+        <h3>测试数据分析 agent <span class="badge b-agent">agent</span> <span class="badge b-plan">设计完成</span></h3>
+        <p>从测试原始数据出发，判断每个测点是否达标、标出临界与异常、给出原因假设，产出判定表供人工确认。</p>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>沉淀的判据。</strong>
+      换一个题目还用得上才沉淀。具体电路、具体代码、具体测量数值都不沉淀——
+      沉淀的是判断方法、记录格式与检查清单。
+    </div>
+  </section>
+
+  <!-- ============ PAGE 3 ============ -->
+  <section class="page" id="p3">
+    <h1>第二次课设的复用</h1>
+    <p class="lead">
+      基于 ESP32 与多传感器融合的智能档案保存柜。同一个六阶段流程走完，
+      四个阶段的资源直接取自第一次课设的沉淀。
+    </p>
+
+    <div class="kv" style="margin-bottom:22px">
+      <span><i>题目</i><b>基于 ESP32 和多传感器融合的智能档案保存柜设计与实现</b></span>
+      <span><i>选型</i><b>SHT20 温湿度 · 100028 光敏 · 100009 干簧管</b></span>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>阶段</th><th>用到的资源</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="stage-name">选题</td>
+          <td class="used">选题分析清单</td>
+          <td>经过检索确定 ESP32 多传感器方向，按清单逐条确认可行性</td>
+        </tr>
+        <tr>
+          <td class="stage-name">选型</td>
+          <td class="used">选型对比模板</td>
+          <td>SHT20 温湿度、光敏、干簧管三个传感器按固定五列比较</td>
+        </tr>
+        <tr>
+          <td class="stage-name">软件仿真</td>
+          <td class="manual">人工完成</td>
+          <td>平台未介入</td>
+        </tr>
+        <tr>
+          <td class="stage-name">硬件连接</td>
+          <td class="manual">人工完成</td>
+          <td>平台未介入</td>
+        </tr>
+        <tr>
+          <td class="stage-name">测试数据</td>
+          <td class="used">数据录入规范 · 达标判定规则</td>
+          <td>测试事件按三列格式记录，逐点判定是否触发</td>
+        </tr>
+        <tr>
+          <td class="stage-name">生成报告</td>
+          <td class="used">报告生成 agent</td>
+          <td>由测试材料生成结构化报告，导出 Markdown 与 Word</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout">
+      <strong>这一轮说明了什么。</strong>
+      第二次课设没有从零开始。选题、选型、测试数据、生成报告四个阶段直接用了第一次沉淀下来的资源，
+      软件仿真与硬件连接由人工完成。同一个流程走两遍，第二遍少走了一部分重复劳动。
+    </div>
+
+    <h2>两轮对比</h2>
+    <table>
+      <thead>
+        <tr><th>环节</th><th>第一次（信号发生器）</th><th>第二次（智能档案柜）</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="stage-name">选题</td><td class="manual">从题意分析</td><td class="used">用清单逐条确认</td></tr>
+        <tr><td class="stage-name">选型</td><td class="manual">逐个方案权衡</td><td class="used">用模板固定五列</td></tr>
+        <tr><td class="stage-name">测试数据</td><td class="manual">按需整理</td><td class="used">按规范三列记录并逐点判定</td></tr>
+        <tr><td class="stage-name">生成报告</td><td class="manual">手工整理成文</td><td class="used">agent 生成并留档</td></tr>
+        <tr><td class="stage-name">复盘</td><td class="used">产出 4 个 prompt 与 3 个 agent</td><td class="manual">产出的条目待整理</td></tr>
+      </tbody>
+    </table>
+
+    <div class="foot">
+      数据来源：两次课设的实际执行记录。资源清单与平台登记状态一致。
+    </div>
+  </section>
+
+</div>
+
+<script>
+document.querySelectorAll('.tab').forEach(function (tab) {
+  tab.addEventListener('click', function () {
+    document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('on'); });
+    document.querySelectorAll('.page').forEach(function (p) { p.classList.remove('on'); });
+    tab.classList.add('on');
+    document.getElementById(tab.dataset.page).classList.add('on');
+  });
+});
+</script>
+</body>
+</html>
