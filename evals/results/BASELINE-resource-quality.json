@@ -1,4 +1,4 @@
-{"corpus": {"boilerplate_field_descriptions": 3, "boilerplate_min_resources": 5, "boilerplate_segments": 64, "resources": 290}, "ruleset": "resource-quality/1", "resources": {
+{"corpus": {"boilerplate_field_descriptions": 3, "boilerplate_min_resources": 5, "boilerplate_segments": 64, "resources": 291}, "ruleset": "resource-quality/1", "resources": {
   "agent/demo-planner": {"artifact_hash": "sha256:c3bf6424e3e325a8cc428f068d264e7936b7067176ad3ce52c32c087063a297f", "failed": []},
   "agent/example-access-reviewer": {"artifact_hash": "sha256:8e80c43ec127a0d3fe4874dfb5e4871d9335e092602dc828a1ce8cdd43c96668", "failed": ["aliases.present", "body.substantive", "dependencies.purpose", "interface.described"]},
   "agent/example-accessibility-reviewer": {"artifact_hash": "sha256:738ab588f31d6078945e68d53c6827f8dae2246f63f8098f371275bddc821ab9", "failed": ["aliases.present", "body.substantive", "dependencies.purpose", "interface.described"]},
@@ -260,6 +260,7 @@
   "tool/example-uuid-validator": {"artifact_hash": "sha256:d111f335c8da510b6e324591cab6ae76ae1983381e2eaf5c98c1f2e34caf23a4", "failed": ["aliases.present", "interface.described", "tool.has_tests"]},
   "tool/example-version-code-bump": {"artifact_hash": "sha256:14140f5a3bb6f10baa640d9dd78de347722fabd959f615929e89ddd31846dfab", "failed": ["aliases.present", "interface.described", "tool.has_tests"]},
   "tool/example-vocabulary-coverage": {"artifact_hash": "sha256:a37295fed7670e7ab03f0f20cf811a95f367274dfe2518fbb3aa2af14cba7629", "failed": ["aliases.present", "interface.described", "tool.has_tests"]},
+  "workflow/demo-coursework": {"artifact_hash": "sha256:ee0144b52753f92bd63572197acf438254cf9a0c3b17fecd01d6a2b675e86c8c", "failed": ["aliases.present", "interface.described", "tags.informative"]},
   "workflow/demo-review-flow": {"artifact_hash": "sha256:77478b27d33826293f9a56991239c803767a8df41d664a2113649535c5bfe25b", "failed": []},
   "workflow/example-access-approval": {"artifact_hash": "sha256:30c50e8d5bcb49b19535b4461f35d69fab8cc07432a8b2d58ee564662c389de3", "failed": ["aliases.present", "body.substantive", "description.specific", "interface.described"]},
   "workflow/example-api-breaking-change": {"artifact_hash": "sha256:18f2b5646069034e796ee07f4d2370e9539c237968639f159ad302dac510d21c", "failed": ["aliases.present", "body.substantive", "interface.described"]},
