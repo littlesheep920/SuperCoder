@@ -1,0 +1,117 @@
+{
+  "schema_version": "1",
+  "kind": "workflow",
+  "slug": "coursework",
+  "name": "课设工作流",
+  "version": "1.0.0",
+  "description": "六阶段课设流程：确定选题、确定选型、软件仿真、硬件连接、测试数据、生成报告。每个阶段是人工完成点，由执行者确认后推进；报告生成使用本工作流沉淀的「内置报告 agent」。",
+  "aliases": [],
+  "tags": [
+    "coursework",
+    "workflow"
+  ],
+  "categories": [
+    "education/engineering"
+  ],
+  "runtimes": [
+    "claude-code"
+  ],
+  "inputs": [
+    {
+      "name": "request",
+      "type": "text",
+      "required": true,
+      "description": "本次课设的题目与要求。"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "type": "text",
+      "required": true,
+      "description": "课设完成情况与各阶段确认记录。"
+    }
+  ],
+  "permissions": [],
+  "dependencies": [],
+  "entrypoint": "WORKFLOW.md",
+  "status": "draft",
+  "owner_team": "student",
+  "workflow": {
+    "nodes": [
+      {
+        "id": "start",
+        "type": "input"
+      },
+      {
+        "id": "topic",
+        "type": "checkpoint",
+        "title": "确定选题"
+      },
+      {
+        "id": "selection",
+        "type": "checkpoint",
+        "title": "确定选型"
+      },
+      {
+        "id": "simulation",
+        "type": "checkpoint",
+        "title": "软件仿真"
+      },
+      {
+        "id": "wiring",
+        "type": "checkpoint",
+        "title": "硬件连接"
+      },
+      {
+        "id": "data",
+        "type": "checkpoint",
+        "title": "测试数据"
+      },
+      {
+        "id": "report",
+        "type": "checkpoint",
+        "title": "生成报告"
+      },
+      {
+        "id": "end",
+        "type": "output"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "topic"
+      },
+      {
+        "from": "topic",
+        "to": "selection"
+      },
+      {
+        "from": "selection",
+        "to": "simulation"
+      },
+      {
+        "from": "simulation",
+        "to": "wiring"
+      },
+      {
+        "from": "wiring",
+        "to": "data"
+      },
+      {
+        "from": "data",
+        "to": "report"
+      },
+      {
+        "from": "report",
+        "to": "end"
+      }
+    ],
+    "retry_policy": {
+      "max_attempts": 1,
+      "backoff": "none"
+    },
+    "approval_gates": []
+  }
+}

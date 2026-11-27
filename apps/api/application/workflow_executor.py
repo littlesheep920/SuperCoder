@@ -370,7 +370,22 @@ class WorkflowExecutor:
                 )
             )
 
-        outcome = StageOutcome(stage_id=stage["stage_id"], status=stage_status(outcomes), nodes=tuple(outcomes))
+        # A stage that ran no capabilities is a checkpoint: the compiler emits one only for a
+        # `checkpoint` node. Record who confirmed the phase, so the checkpoint distinguishes
+        # "marked done by X" from "walked through".
+        confirmed_by = None
+        confirmed_at = None
+        if not outcomes:
+            confirmed_by = run.requested_by
+            confirmed_at = self._clock().isoformat()
+
+        outcome = StageOutcome(
+            stage_id=stage["stage_id"],
+            status=stage_status(outcomes),
+            nodes=tuple(outcomes),
+            confirmed_by=confirmed_by,
+            confirmed_at=confirmed_at,
+        )
         advanced = checkpoint.with_stage(outcome)
         failure = first_required_failure(outcomes)
         now = self._clock()
@@ -403,6 +418,16 @@ class WorkflowExecutor:
                 )
                 self._audit(uow, run, "workflow.run.fail", "failed", str(failure.error_code).upper(),
                             summary, RunStatus.FAILED)
+            if confirmed_by is not None and failure is None:
+                self._audit(
+                    uow,
+                    run,
+                    "workflow.stage.confirm",
+                    "succeeded",
+                    "CHECKPOINT_CONFIRMED",
+                    f"stage {stage['stage_id']} confirmed by {confirmed_by}",
+                    RunStatus(run.status),
+                )
             uow.commit()
 
     def _complete(self, run: WorkflowRunRecord, checkpoint: Checkpoint) -> None:

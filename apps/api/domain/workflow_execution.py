@@ -119,13 +119,23 @@ class StageOutcome:
     stage_id: str
     status: str  # "succeeded" | "degraded" | "failed"
     nodes: tuple[NodeOutcome, ...]
+    #: Set for a checkpoint stage: the phase of human work that was marked done, who confirmed it,
+    #: and when. Absent for stages that ran capabilities. Without these a checkpoint would be
+    #: indistinguishable from a stage the run simply walked through.
+    confirmed_by: str | None = None
+    confirmed_at: str | None = None
 
     def to_json(self) -> dict:
-        return {
+        payload = {
             "stage_id": self.stage_id,
             "status": self.status,
             "nodes": [node.to_json() for node in self.nodes],
         }
+        if self.confirmed_by is not None:
+            payload["confirmed_by"] = self.confirmed_by
+        if self.confirmed_at is not None:
+            payload["confirmed_at"] = self.confirmed_at
+        return payload
 
     @classmethod
     def from_json(cls, raw: Mapping[str, Any]) -> "StageOutcome":
@@ -133,6 +143,8 @@ class StageOutcome:
             stage_id=str(raw["stage_id"]),
             status=str(raw["status"]),
             nodes=tuple(NodeOutcome.from_json(node) for node in raw.get("nodes", [])),
+            confirmed_by=None if raw.get("confirmed_by") is None else str(raw["confirmed_by"]),
+            confirmed_at=None if raw.get("confirmed_at") is None else str(raw["confirmed_at"]),
         )
 
 

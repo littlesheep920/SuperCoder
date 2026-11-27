@@ -25,6 +25,11 @@ Everything else is **refused, never repaired**:
 
 * a `condition` node or a conditional edge — dropping it would mean skipping a check the author
   asked for, and the run would look as if the check had passed;
+
+A `checkpoint` node is accepted and compiles to a stage with no capabilities and no gate. It marks
+a phase of human work as done: the executor advances through it immediately, and the run records
+who confirmed the phase. See the module docstring of :mod:`apps.api.domain.workflow_compiler` for
+why "mark done" is not the same as "approve";
 * any fan-out or fan-in — ordering parallel work is a semantic choice the author did not make;
 * an `external` dependency — the resolver pins managed versions only;
 * a floating `*` constraint, or a capability kind a stage may not call.
@@ -66,7 +71,9 @@ from .workflows import (
 #: Stored with every compiled definition. Bump it when the mapping changes what it produces.
 COMPILER_VERSION = "workflow-compiler/1"
 
-NODE_TYPES = frozenset({"input", "resource", "approval", "condition", "output"})
+NODE_TYPES = frozenset(
+    {"input", "resource", "approval", "condition", "checkpoint", "output"}
+)
 APPROVAL_GATE = "human-approval"
 MAX_TITLE = 200
 
@@ -377,6 +384,19 @@ def compile_workflow(manifest: Mapping[str, Any]) -> CompiledWorkflow:
                     "title": f"人工审批 · {node_id}",
                     "capabilities": [],
                     "gate": APPROVAL_GATE,
+                }
+            )
+        elif node["type"] == "checkpoint":
+            # A phase of human work: no capabilities to run, no gate to clear. The executor
+            # advances through it at once, and the run records who confirmed it. The title
+            # carries the author's own label because "选型完成" reads better than a node id.
+            label = str(node.get("title") or node_id).strip()
+            stages.append(
+                {
+                    "stage_id": node_id,
+                    "title": f"人工确认 · {label}",
+                    "capabilities": [],
+                    "gate": "none",
                 }
             )
 

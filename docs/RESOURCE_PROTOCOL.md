@@ -220,6 +220,12 @@ Agent 配置不得携带密钥。模型和工具输出不能作为发布、授�
 - `retry_policy`：必填，包含 1-10 的 `max_attempts` 及 `none`、`fixed`、`exponential` 之一的 `backoff`。
 - `approval_gates`：必填唯一节点 ID 数组；每个 ID 必须引用 `type: approval` 的节点。
 
+`type: checkpoint` 表示一个**人工完成点**：该阶段没有可执行能力，也不要求他人审批，执行器走过后立即推进，运行记录写入确认人（`confirmed_by`）与确认时间（`confirmed_at`），并产生一条 `workflow.stage.confirm` 审计。
+
+`checkpoint` 与 `approval` 的区别是语义而非强度：`approval` 要求**他人**批准一个决定，`checkpoint` 只记录**本人**确认某阶段已完成。因此 `checkpoint` 节点不得出现在 `approval_gates` 中。
+
+`checkpoint` 编译为「无能力、无门禁」的执行阶段，不扩展 `workflow/v1` 的阶段字段——该格式是冻结的，未知字段会被拒绝。
+
 Workflow 必须通过图引用、可达性、环路策略、输入输出映射、依赖、权限和固定版本检查。清单中的边和条件只是定义，不得绕过执行器状态机。
 
 ### 9.6 `tool`
