@@ -80,9 +80,6 @@ def _definition_payload(record) -> dict:
         "created_at": record.created_at.isoformat(),
         "updated_at": record.updated_at.isoformat(),
         "row_version": record.row_version,
-        # How far the run has got, including which checkpoint stages were confirmed and by whom.
-        # Without this the progress record exists only in the database.
-        "checkpoint": getattr(record, "checkpoint", None),
     }
 
 
@@ -103,6 +100,9 @@ def _run_payload(record) -> dict:
         "created_at": record.created_at.isoformat(),
         "updated_at": record.updated_at.isoformat(),
         "row_version": record.row_version,
+        # How far the run has got, including which checkpoint stages were confirmed and by whom.
+        # Without this the progress record exists only in the database.
+        "checkpoint": getattr(record, "checkpoint", None),
     }
     for name in (
         "output",
