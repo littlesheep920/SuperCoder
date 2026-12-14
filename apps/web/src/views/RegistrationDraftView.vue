@@ -395,58 +395,52 @@ function reset(): void {
 .draft {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  max-width: 60rem;
+  gap: 16px;
+  max-width: 960px;
 }
 .hint {
-  color: #555;
-  margin: 0.25rem 0 0;
+  color: var(--text-2);
+  margin: 4px 0 0;
+  font-size: 13px;
 }
 .ask {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 6px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-1);
 }
 .ask label {
   font-weight: 600;
-  font-size: 0.9rem;
-}
-.ask textarea,
-.ask select {
-  width: 100%;
-  padding: 0.6rem;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  font: inherit;
+  font-size: 12.5px;
+  color: var(--text-2);
 }
 .ask textarea {
   resize: vertical;
 }
 .actions {
   display: flex;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
+  gap: 8px;
+  margin-top: 8px;
 }
-button {
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  border: 1px solid #2563eb;
-  background: #2563eb;
-  color: #fff;
-  cursor: pointer;
-  font: inherit;
+.actions button[type="submit"],
+.commit-block button[type="submit"],
+.commit-block button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
 }
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-button.ghost {
-  background: transparent;
-  color: #2563eb;
+.actions button[type="submit"]:hover:not(:disabled),
+.commit-block button[type="submit"]:hover:not(:disabled),
+.commit-block button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 .notice {
-  padding: 0.6rem 0.8rem;
-  border-radius: 6px;
   margin: 0;
   padding: 10px 14px;
   border-radius: var(--radius-md);

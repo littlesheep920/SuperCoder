@@ -366,11 +366,11 @@ function similarityTitle(hit: SearchHit): string {
 }
 .columns {
   display: grid;
-  grid-template-columns: 230px minmax(0, 1fr) 310px;
+  grid-template-columns: 205px minmax(0, 1fr) 280px;
   gap: 14px;
   align-items: start;
 }
-@media (max-width: 1120px) {
+@media (max-width: 1080px) {
   .columns {
     grid-template-columns: 1fr;
   }

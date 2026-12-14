@@ -324,8 +324,8 @@ onMounted(() => void loadAll());
               当前条件下暂无命中资源。可取消勾选“仅看本阶段”扩大到全库语义检索。
             </div>
             <div v-for="hit in searchHits" :key="hit.version_id" class="hit-card">
-              <div class="row" style="justify-content: space-between; align-items: flex-start; gap: 6px">
-                <div>
+              <div class="hit-top-row">
+                <div class="hit-title-group">
                   <span class="kind-pill">{{ hit.kind }}</span>
                   <router-link :to="`/resources/${hit.resource_id}`" class="link">
                     <strong>{{ hit.name }}</strong>
@@ -405,13 +405,13 @@ onMounted(() => void loadAll());
 <style scoped>
 .layout {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 248px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
 .grid-2 {
   display: grid;
-  grid-template-columns: 1.3fr 1fr;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: 14px;
   align-items: start;
 }
@@ -472,10 +472,21 @@ onMounted(() => void loadAll());
 .hit-card:hover {
   border-color: var(--border-strong);
 }
+.hit-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.hit-title-group {
+  min-width: 0;
+  line-height: 1.45;
+}
 .pool-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border-subtle);
   font-size: 13px;
@@ -494,6 +505,10 @@ onMounted(() => void loadAll());
   font-weight: 500;
   padding: 2px 8px;
   border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
 }
 .kind-pill {
   background: var(--surface-3);
@@ -526,6 +541,8 @@ onMounted(() => void loadAll());
 .small-btn {
   font-size: 12px;
   padding: 4px 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .notice {
   color: var(--ok);
@@ -538,9 +555,13 @@ onMounted(() => void loadAll());
 .small {
   font-size: 12.5px;
 }
+@media (max-width: 1240px) {
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
 @media (max-width: 960px) {
   .layout,
-  .grid-2,
   .grid-3 {
     grid-template-columns: 1fr;
   }
