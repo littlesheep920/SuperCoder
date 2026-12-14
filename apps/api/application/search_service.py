@@ -16,7 +16,7 @@ from __future__ import annotations
 import hashlib
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..domain.models import LifecycleState
 from ..providers.manifest_loader import ManifestLoader, ManifestLoadError
@@ -148,6 +148,8 @@ class SearchServiceFactory:
         rerank: RerankProvider | None = None,
         document_cache: DocumentCache | None = None,
         document_vectors: DocumentVectorCache | None = None,
+        verification_repo: object | None = None,
+        stage_workflow_repo: object | None = None,
     ) -> None:
         self._uow_factory = uow_factory
         self._manifest_loader = manifest_loader
@@ -157,6 +159,8 @@ class SearchServiceFactory:
         # callers that want it, including most unit tests.
         self._document_cache = document_cache
         self._document_vectors = document_vectors
+        self._verification_repo = verification_repo
+        self._stage_workflow_repo = stage_workflow_repo
 
     @property
     def document_cache_stats(self) -> dict[str, float | int]:
@@ -188,17 +192,57 @@ class SearchServiceFactory:
         """Project each visible row, reusing cached projections when unchanged."""
 
         if self._document_cache is None:
-            return [self._build_document(item) for item in visible]
-        documents: list[IndexDocument] = []
-        for item in visible:
-            cached = self._document_cache.get(item)
-            if cached is not None:
-                documents.append(cached)
+            documents = [self._build_document(item) for item in visible]
+        else:
+            documents = []
+            for item in visible:
+                cached = self._document_cache.get(item)
+                if cached is not None:
+                    documents.append(cached)
+                    continue
+                document = self._build_document(item)
+                self._document_cache.put(item, document)
+                documents.append(document)
+        return self._enrich_signals(documents)
+
+    def _enrich_signals(self, documents: list[IndexDocument]) -> list[IndexDocument]:
+        """Attach live verification scores, stage bindings, and reuse counts."""
+
+        if self._verification_repo is None and self._stage_workflow_repo is None:
+            return documents
+        ver_map = {}
+        if self._verification_repo is not None:
+            try:
+                ver_map = self._verification_repo.latest_summaries_by_version()  # type: ignore[attr-defined]
+            except Exception:  # noqa: BLE001
+                ver_map = {}
+        stage_map = {}
+        if self._stage_workflow_repo is not None:
+            try:
+                stage_map = self._stage_workflow_repo.signals_by_resource()  # type: ignore[attr-defined]
+            except Exception:  # noqa: BLE001
+                stage_map = {}
+        if not ver_map and not stage_map:
+            return documents
+        enriched: list[IndexDocument] = []
+        for doc in documents:
+            v_sum = ver_map.get(doc.version_public_id)
+            s_sig = stage_map.get(doc.resource_public_id)
+            if v_sum is None and s_sig is None:
+                enriched.append(doc)
                 continue
-            document = self._build_document(item)
-            self._document_cache.put(item, document)
-            documents.append(document)
-        return documents
+            enriched.append(
+                replace(
+                    doc,
+                    workflow_template_ids=s_sig.template_ids if s_sig else doc.workflow_template_ids,
+                    workflow_stage_ids=s_sig.stage_ids if s_sig else doc.workflow_stage_ids,
+                    stage_labels=s_sig.stage_labels if s_sig else doc.stage_labels,
+                    reuse_count=s_sig.reuse_count if s_sig else doc.reuse_count,
+                    verification_passed=v_sum.passed if v_sum else doc.verification_passed,
+                    verification_score=v_sum.overall_score if v_sum else doc.verification_score,
+                )
+            )
+        return enriched
 
     def search(
         self,

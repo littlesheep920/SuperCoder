@@ -36,10 +36,13 @@ __all__ = [
     "capabilities_for",
     "capability_required_by",
     "has_any_role",
+    "is_admin",
+    "is_engineer",
     "is_owner",
     "is_publisher",
     "is_validator",
     "is_reviewer",
+    "normalize_governance_roles",
 ]
 
 
@@ -48,29 +51,75 @@ class _RoleHolder(Protocol):
     teams: frozenset[str]
 
 
+_ENGINEER_ALIASES = frozenset({"engineer", "owner"})
+_ADMIN_ALIASES = frozenset({"admin", "administrator", "publisher", "reviewer"})
+
+
+def normalize_governance_roles(roles: Iterable[str]) -> frozenset[str]:
+    """Normalize role labels onto the streamlined 2-role model (engineer, admin).
+
+    Internal system workers may still carry ``validator`` for automated
+    verification jobs; legacy human roles (``owner``, ``publisher``,
+    ``reviewer``) map cleanly onto ``engineer`` / ``admin`` so existing
+    fixtures remain compatible.
+    """
+
+    normalized: set[str] = set()
+    for role in roles:
+        if role in _ADMIN_ALIASES:
+            normalized.add("admin")
+        elif role in _ENGINEER_ALIASES:
+            normalized.add("engineer")
+        elif role == "validator":
+            normalized.add("validator")
+    return frozenset(normalized)
+
+
 # -- role predicates (shared with the governance service) -------------------
 
 
+def is_admin(auth: _RoleHolder) -> bool:
+    """Platform administrator: full governance, public templates, global audit."""
+
+    return bool(auth.governance_roles & _ADMIN_ALIASES)
+
+
+def is_engineer(auth: _RoleHolder) -> bool:
+    """Engineer: author, verify, publish own resources, and manage projects.
+
+    Administrators inherit every engineer capability.
+    """
+
+    return is_admin(auth) or bool(auth.governance_roles & _ENGINEER_ALIASES)
+
+
 def is_owner(auth: _RoleHolder) -> bool:
-    return "owner" in auth.governance_roles
+    """Alias for ``is_engineer`` kept for existing callers."""
+
+    return is_engineer(auth)
 
 
 def is_publisher(auth: _RoleHolder) -> bool:
-    return "publisher" in auth.governance_roles
+    """An engineer may publish their own verified resources; admins may publish any."""
+
+    return is_engineer(auth)
 
 
 def is_validator(auth: _RoleHolder) -> bool:
-    """Validation may be completed by a validator or a reviewer."""
+    """Automated verification completion is permitted for system workers and admins."""
 
-    return "validator" in auth.governance_roles or "reviewer" in auth.governance_roles
+    return is_admin(auth) or "validator" in auth.governance_roles
 
 
 def is_reviewer(auth: _RoleHolder) -> bool:
-    return "reviewer" in auth.governance_roles
+    """Manual review override is restricted to platform administrators."""
+
+    return is_admin(auth)
 
 
 def has_any_role(auth: _RoleHolder, *roles: str) -> bool:
-    return any(role in auth.governance_roles for role in roles)
+    normalized = normalize_governance_roles(auth.governance_roles)
+    return any(role in auth.governance_roles or role in normalized for role in roles)
 
 
 # -- capabilities -----------------------------------------------------------
@@ -87,13 +136,17 @@ class Capability(StrEnum):
     RESOURCE_CREATE = "resource:create"
     RESOURCE_EDIT = "resource:edit"
     RESOURCE_DELETE = "resource:delete"
+    RESOURCE_ADMIN = "resource:admin"
 
-    # Lifecycle transitions, one per gate that requires a role
+    # Lifecycle transitions
     LIFECYCLE_SUBMIT = "lifecycle:submit"
     LIFECYCLE_VALIDATE = "lifecycle:validate"
     LIFECYCLE_PUBLISH = "lifecycle:publish"
     LIFECYCLE_REVERSE_DEPRECATION = "lifecycle:reverse_deprecation"
     LIFECYCLE_REVIEW = "lifecycle:review"
+
+    # Workflows & projects
+    WORKFLOW_MANAGE = "workflow:manage"
 
     # Jobs
     JOB_CANCEL = "job:cancel"
@@ -117,37 +170,27 @@ _BASELINE = frozenset(
 
 
 def capabilities_for(auth: _RoleHolder) -> frozenset[Capability]:
-    """Derive the caller's capability set from the same roles the server uses.
-
-    Every entry here mirrors a check in ``GovernanceService``. When a check is
-    added or changed there, this function and :func:`capability_required_by`
-    must change with it, and the consistency tests will fail if they do not.
-    """
+    """Derive the caller's capability set from the same roles the server uses."""
 
     granted: set[Capability] = set(_BASELINE)
 
-    if is_owner(auth):
+    if is_engineer(auth):
         granted.add(Capability.RESOURCE_CREATE)
         granted.add(Capability.RESOURCE_EDIT)
         granted.add(Capability.RESOURCE_DELETE)
         granted.add(Capability.LIFECYCLE_SUBMIT)
+        granted.add(Capability.LIFECYCLE_PUBLISH)
+        granted.add(Capability.LIFECYCLE_REVERSE_DEPRECATION)
+        granted.add(Capability.WORKFLOW_MANAGE)
         granted.add(Capability.JOB_CANCEL)
         granted.add(Capability.JOB_RETRY)
 
     if is_validator(auth):
         granted.add(Capability.LIFECYCLE_VALIDATE)
 
-    if is_publisher(auth):
-        granted.add(Capability.LIFECYCLE_PUBLISH)
-        granted.add(Capability.JOB_RETRY)
-
-    if is_reviewer(auth):
+    if is_admin(auth):
         granted.add(Capability.LIFECYCLE_REVIEW)
-
-    # Deprecation reversal demands owner *and* publisher simultaneously; holding
-    # only one of them is not enough, so this is not implied by either branch.
-    if is_owner(auth) and is_publisher(auth):
-        granted.add(Capability.LIFECYCLE_REVERSE_DEPRECATION)
+        granted.add(Capability.RESOURCE_ADMIN)
 
     return frozenset(granted)
 
@@ -155,17 +198,7 @@ def capabilities_for(auth: _RoleHolder) -> frozenset[Capability]:
 # -- operation -> capability mapping ---------------------------------------
 
 class GatedOperation(StrEnum):
-    """Operations whose authorization depends on a capability.
-
-    Only operations with a role-dependent outcome appear here. Purely
-    visibility-filtered reads (list/get resources) are not gated: every
-    authenticated caller may attempt them and the repository decides what they
-    see.
-
-    Values use an ``op:`` prefix rather than ``lifecycle:`` so they can never be
-    mistaken for a capability name. An earlier draft reused the capability
-    spelling, which made a code sweep unable to tell the two enums apart.
-    """
+    """Operations whose authorization depends on a capability."""
 
     CREATE_RESOURCE = "op:create_resource"
     CREATE_VERSION = "op:create_version"
@@ -177,17 +210,16 @@ class GatedOperation(StrEnum):
     PUBLISH = "op:publish"
     REVERSE_DEPRECATION = "op:reverse_deprecation"
     CREATE_REVIEW = "op:create_review"
+    MANAGE_WORKFLOW = "op:manage_workflow"
+    ADMIN_RESOURCE = "op:admin_resource"
     CANCEL_JOB = "op:cancel_job"
     RETRY_JOB = "op:retry_job"
 
 
 _OPERATION_CAPABILITY: dict[GatedOperation, Capability] = {
     GatedOperation.CREATE_RESOURCE: Capability.RESOURCE_CREATE,
-    # Publishing a new version of an existing resource is authoring work.
     GatedOperation.CREATE_VERSION: Capability.RESOURCE_CREATE,
     GatedOperation.UPDATE_DRAFT: Capability.RESOURCE_EDIT,
-    # Rollback never rewrites history; it creates a new version from a snapshot,
-    # which is the same authority as editing a draft.
     GatedOperation.ROLLBACK: Capability.RESOURCE_EDIT,
     GatedOperation.DELETE_RESOURCE: Capability.RESOURCE_DELETE,
     GatedOperation.SUBMIT_VALIDATION: Capability.LIFECYCLE_SUBMIT,
@@ -195,6 +227,8 @@ _OPERATION_CAPABILITY: dict[GatedOperation, Capability] = {
     GatedOperation.PUBLISH: Capability.LIFECYCLE_PUBLISH,
     GatedOperation.REVERSE_DEPRECATION: Capability.LIFECYCLE_REVERSE_DEPRECATION,
     GatedOperation.CREATE_REVIEW: Capability.LIFECYCLE_REVIEW,
+    GatedOperation.MANAGE_WORKFLOW: Capability.WORKFLOW_MANAGE,
+    GatedOperation.ADMIN_RESOURCE: Capability.RESOURCE_ADMIN,
     GatedOperation.CANCEL_JOB: Capability.JOB_CANCEL,
     GatedOperation.RETRY_JOB: Capability.JOB_RETRY,
 }

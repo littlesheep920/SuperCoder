@@ -39,43 +39,43 @@ const slug = computed(() => props.status ?? "unknown");
   font-size: 11px;
 }
 .draft {
-  background: rgba(148, 163, 184, 0.16);
-  border-color: rgba(148, 163, 184, 0.45);
-  color: #cbd5e1;
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text-2);
 }
 .validating {
-  background: rgba(56, 189, 248, 0.16);
-  border-color: rgba(56, 189, 248, 0.45);
-  color: #7dd3fc;
+  background: var(--info-soft);
+  border-color: rgba(29, 78, 216, 0.28);
+  color: var(--info);
 }
 .pending_review {
-  background: rgba(251, 191, 36, 0.16);
-  border-color: rgba(251, 191, 36, 0.45);
-  color: #fcd34d;
+  background: var(--warn-soft);
+  border-color: rgba(146, 64, 14, 0.28);
+  color: var(--warn);
 }
 .approved {
-  background: rgba(163, 230, 53, 0.16);
-  border-color: rgba(163, 230, 53, 0.45);
-  color: #bef264;
+  background: var(--accent-soft);
+  border-color: rgba(184, 83, 50, 0.32);
+  color: var(--accent-text);
 }
 .published {
-  background: rgba(74, 222, 128, 0.18);
-  border-color: rgba(74, 222, 128, 0.5);
-  color: #4ade80;
+  background: var(--ok-soft);
+  border-color: rgba(22, 101, 52, 0.3);
+  color: var(--ok);
 }
 .deprecated {
-  background: rgba(251, 146, 60, 0.16);
-  border-color: rgba(251, 146, 60, 0.45);
-  color: #fdba74;
+  background: var(--warn-soft);
+  border-color: rgba(146, 64, 14, 0.28);
+  color: var(--warn);
 }
 .retired {
-  background: rgba(100, 116, 139, 0.2);
-  border-color: rgba(100, 116, 139, 0.5);
-  color: #94a3b8;
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text-3);
 }
 .unknown {
-  background: rgba(148, 163, 184, 0.12);
-  border-color: rgba(148, 163, 184, 0.3);
-  color: #94a3b8;
+  background: var(--surface-2);
+  border-color: var(--border-subtle);
+  color: var(--text-3);
 }
 </style>

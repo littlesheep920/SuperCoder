@@ -36,7 +36,7 @@ export type LifecycleState =
  */
 export const ALLOWED_TARGETS: Readonly<Record<LifecycleState, readonly LifecycleState[]>> = {
   draft: ["draft", "validating", "retired"],
-  validating: ["validating", "draft", "pending_review", "retired"],
+  validating: ["validating", "draft", "pending_review", "approved", "retired"],
   pending_review: ["pending_review", "approved", "draft", "retired"],
   approved: ["approved", "published", "draft", "retired"],
   published: ["published", "deprecated"],
@@ -162,12 +162,12 @@ export const EVERY_CAPABILITY: ReadonlySet<TransitionCapability> = new Set<Trans
  * a deployment may grant these capabilities to different people than the names suggest.
  */
 export const CAPABILITY_OWNER: Readonly<Record<TransitionCapability, string>> = {
-  "lifecycle:submit": "资源所有者",
-  "lifecycle:validate": "校验者",
-  "lifecycle:review": "审核者",
-  "lifecycle:publish": "发布者",
-  "lifecycle:reverse_deprecation": "发布者",
-  "resource:edit": "资源所有者",
+  "lifecycle:submit": "工程师 / 管理员",
+  "lifecycle:validate": "自动化实测门禁 / 管理员",
+  "lifecycle:review": "管理员",
+  "lifecycle:publish": "工程师（本人资源）/ 管理员",
+  "lifecycle:reverse_deprecation": "工程师（本人资源）/ 管理员",
+  "resource:edit": "工程师（本人资源）/ 管理员",
 };
 
 /** States a caller may move to from `state`, in display order. */

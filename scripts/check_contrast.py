@@ -58,7 +58,7 @@ PAIRS = [
     ("danger", "danger-soft", 4.5, "error text and danger button"),
     ("info", "info-soft", 4.5, "validating badge and links"),
     ("text-2", "surface-3", 4.5, "draft badge on its own tint"),
-    ("#04110f", "accent", 4.5, "primary button label"),
+    ("accent-fg", "accent", 4.5, "primary button label"),
     ("focus", "surface-1", 3.0, "focus ring against a card"),
 ]
 

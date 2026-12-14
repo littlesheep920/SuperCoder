@@ -1,0 +1,57 @@
+{
+  "schema_version": "1",
+  "kind": "skill",
+  "slug": "eng-api-contract-review",
+  "name": "REST API 契约与幂等安全审查技能",
+  "version": "1.0.0",
+  "description": "在架构与接口设计阶段审查 REST API 方案，系统识别幂等性缺失、乐观锁并发冲突、分页漂移、权限越权与错误码不规范等高发隐患并给出改法。",
+  "aliases": [
+    "接口评审技能",
+    "API设计审查",
+    "api-contract-audit"
+  ],
+  "tags": [
+    "api-design",
+    "idempotency",
+    "security",
+    "code-review"
+  ],
+  "categories": [
+    "software-development/architecture"
+  ],
+  "runtimes": [
+    "claude-code",
+    "cursor",
+    "openai-compatible-agent-runtime"
+  ],
+  "inputs": [
+    {
+      "name": "api_spec",
+      "type": "text",
+      "required": true,
+      "description": "待评审的接口路径、请求参数、响应结构与状态流转说明。"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "review_findings",
+      "type": "markdown",
+      "required": true,
+      "description": "按严重级别（P0/P1/P2）排列的接口评审发现、风险说明与具体修订建议。"
+    }
+  ],
+  "permissions": [],
+  "dependencies": [],
+  "entrypoint": "SKILL.md",
+  "status": "draft",
+  "owner_team": "platform-ai",
+  "skill": {
+    "scenarios": [
+      "在接口正式编码前评审 REST API 契约，避免上线后出现重复扣款、脏写与越权漏洞。"
+    ],
+    "constraints": [
+      "必须仅依据用户提供的接口说明指出真实问题，不得编造不存在的端点。",
+      "每条发现必须包含风险级别（P0/P1/P2）、具体复现路径与可执行的修订方案。"
+    ]
+  }
+}

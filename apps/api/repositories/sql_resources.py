@@ -572,6 +572,8 @@ def _timestamp_updates(
     updates: dict[str, object] = {}
     if target is LifecycleState.APPROVED:
         updates["approved_at"] = changed_at
+        if expected is LifecycleState.VALIDATING:
+            updates["validated_at"] = changed_at
     elif target is LifecycleState.PUBLISHED:
         updates["published_at"] = changed_at
         if expected is LifecycleState.DEPRECATED:

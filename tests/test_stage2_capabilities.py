@@ -29,12 +29,13 @@ from apps.api.domain.capabilities import (
     GatedOperation,
     capabilities_for,
     capability_required_by,
-    is_owner,
-    is_publisher,
+    is_admin,
+    is_engineer,
     is_validator,
+    normalize_governance_roles,
 )
 
-ROLES = ("owner", "publisher", "validator", "reviewer")
+ROLES = ("engineer", "admin", "validator")
 
 
 class _Caller:
@@ -47,39 +48,26 @@ class _Caller:
 
 
 def _server_allows(caller: _Caller, operation: GatedOperation) -> bool:
-    """Mirror the governance service's role gates using the shared predicates.
+    """Mirror the governance service's 2-role gates using the shared predicates."""
 
-    This intentionally restates the *checks* the service performs (owner for
-    submission, publisher for publication, validator-or-reviewer for validation,
-    owner-and-publisher for deprecation reversal) but expresses them through the
-    same predicates the service now calls. Comparing this against the capability
-    table is what makes the test meaningful.
-    """
-
-    if operation is GatedOperation.CREATE_RESOURCE:
-        return is_owner(caller)
-    if operation is GatedOperation.CREATE_VERSION:
-        return is_owner(caller)
-    if operation is GatedOperation.UPDATE_DRAFT:
-        return is_owner(caller)
-    if operation is GatedOperation.ROLLBACK:
-        return is_owner(caller)
-    if operation is GatedOperation.DELETE_RESOURCE:
-        return is_owner(caller)
-    if operation is GatedOperation.SUBMIT_VALIDATION:
-        return is_owner(caller)
+    if operation in (
+        GatedOperation.CREATE_RESOURCE,
+        GatedOperation.CREATE_VERSION,
+        GatedOperation.UPDATE_DRAFT,
+        GatedOperation.ROLLBACK,
+        GatedOperation.DELETE_RESOURCE,
+        GatedOperation.SUBMIT_VALIDATION,
+        GatedOperation.PUBLISH,
+        GatedOperation.REVERSE_DEPRECATION,
+        GatedOperation.MANAGE_WORKFLOW,
+        GatedOperation.CANCEL_JOB,
+        GatedOperation.RETRY_JOB,
+    ):
+        return is_engineer(caller)
     if operation is GatedOperation.COMPLETE_VALIDATION:
         return is_validator(caller)
-    if operation is GatedOperation.PUBLISH:
-        return is_publisher(caller)
-    if operation is GatedOperation.REVERSE_DEPRECATION:
-        return is_owner(caller) and is_publisher(caller)
-    if operation is GatedOperation.CREATE_REVIEW:
-        return "reviewer" in caller.governance_roles
-    if operation is GatedOperation.CANCEL_JOB:
-        return is_owner(caller)
-    if operation is GatedOperation.RETRY_JOB:
-        return is_owner(caller) or is_publisher(caller)
+    if operation in (GatedOperation.CREATE_REVIEW, GatedOperation.ADMIN_RESOURCE):
+        return is_admin(caller)
     raise AssertionError(f"unmapped operation {operation}")
 
 
@@ -103,48 +91,33 @@ class CapabilityShapeTests(unittest.TestCase):
 
         self.assertEqual(mutations, set())
 
-    def test_owner_gets_authoring_and_submit(self) -> None:
-        caps = capabilities_for(_Caller(frozenset({"owner"})))
+    def test_engineer_gets_authoring_submit_publish_and_workflow(self) -> None:
+        caps = capabilities_for(_Caller(frozenset({"engineer"})))
 
         self.assertIn(Capability.RESOURCE_CREATE, caps)
         self.assertIn(Capability.RESOURCE_EDIT, caps)
         self.assertIn(Capability.LIFECYCLE_SUBMIT, caps)
+        self.assertIn(Capability.LIFECYCLE_PUBLISH, caps)
+        self.assertIn(Capability.LIFECYCLE_REVERSE_DEPRECATION, caps)
+        self.assertIn(Capability.WORKFLOW_MANAGE, caps)
+        self.assertNotIn(Capability.RESOURCE_ADMIN, caps)
+        self.assertNotIn(Capability.LIFECYCLE_REVIEW, caps)
 
-    def test_owner_alone_cannot_publish(self) -> None:
-        """Authoring and publishing are separate duties."""
+    def test_admin_inherits_engineer_and_gets_admin_capabilities(self) -> None:
+        caps = capabilities_for(_Caller(frozenset({"admin"})))
 
-        caps = capabilities_for(_Caller(frozenset({"owner"})))
+        self.assertIn(Capability.RESOURCE_CREATE, caps)
+        self.assertIn(Capability.LIFECYCLE_PUBLISH, caps)
+        self.assertIn(Capability.LIFECYCLE_VALIDATE, caps)
+        self.assertIn(Capability.LIFECYCLE_REVIEW, caps)
+        self.assertIn(Capability.RESOURCE_ADMIN, caps)
+        self.assertIn(Capability.WORKFLOW_MANAGE, caps)
 
-        self.assertNotIn(Capability.LIFECYCLE_PUBLISH, caps)
-
-    def test_publisher_can_publish(self) -> None:
-        self.assertIn(
-            Capability.LIFECYCLE_PUBLISH,
-            capabilities_for(_Caller(frozenset({"publisher"}))),
-        )
-
-    def test_reviewer_can_complete_validation(self) -> None:
-        """The server accepts validator *or* reviewer for validation."""
-
-        for role in ("validator", "reviewer"):
-            with self.subTest(role=role):
-                self.assertIn(
-                    Capability.LIFECYCLE_VALIDATE,
-                    capabilities_for(_Caller(frozenset({role}))),
-                )
-
-    def test_deprecation_reversal_requires_both_owner_and_publisher(self) -> None:
-        cases = {
-            frozenset({"owner"}): False,
-            frozenset({"publisher"}): False,
-            frozenset({"owner", "publisher"}): True,
-        }
-        for roles, expected in cases.items():
-            with self.subTest(roles=sorted(roles)):
-                caps = capabilities_for(_Caller(roles))
-                self.assertEqual(
-                    Capability.LIFECYCLE_REVERSE_DEPRECATION in caps, expected
-                )
+    def test_legacy_roles_normalize_cleanly(self) -> None:
+        self.assertEqual(normalize_governance_roles(["owner"]), frozenset({"engineer"}))
+        self.assertEqual(normalize_governance_roles(["publisher"]), frozenset({"admin"}))
+        self.assertEqual(normalize_governance_roles(["reviewer"]), frozenset({"admin"}))
+        self.assertEqual(normalize_governance_roles(["validator"]), frozenset({"validator"}))
 
     def test_every_role_combination_is_covered(self) -> None:
         for size in range(len(ROLES) + 1):
@@ -161,11 +134,7 @@ class OperationMappingTests(unittest.TestCase):
         self.assertEqual(len(assigned), len(list(GatedOperation)))
 
     def test_capability_and_server_agree_in_both_directions(self) -> None:
-        """A12: for all 16 role combinations x all gated operations, they match.
-
-        Both directions are covered by a single equality: if the capability is
-        present but the server would refuse, or vice versa, this fails.
-        """
+        """A12: for all role combinations x all gated operations, they match."""
 
         checked = 0
         for size in range(len(ROLES) + 1):
@@ -181,7 +150,7 @@ class OperationMappingTests(unittest.TestCase):
                             "capability presence must equal server permission",
                         )
                     checked += 1
-        self.assertEqual(checked, 16 * len(list(GatedOperation)))
+        self.assertEqual(checked, (2 ** len(ROLES)) * len(list(GatedOperation)))
 
     def test_no_capability_is_orphaned(self) -> None:
         """Every mutation capability must gate at least one operation.

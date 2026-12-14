@@ -1,40 +1,60 @@
 {
-  "description": "DEVELOPMENT-ONLY opaque token registry TEMPLATE. Copy this file to scripts/dev_tokens.json (git-ignored) before local runs: `Copy-Item scripts/dev_tokens.example.json scripts/dev_tokens.json`. Tokens are server-owned secrets that map to fixed identities; they are not client-supplied identity and must never be used in production. Production identity must come from a directory-synchronization adapter (HOLD).",
+  "description": "DEVELOPMENT-ONLY opaque token registry TEMPLATE. Streamlined 2-role model: engineer and admin (legacy test tokens kept for existing Stage 1/2 test suites).",
   "tokens": [
+    {
+      "token": "dev-engineer-token",
+      "subject_id": "user-engineer",
+      "display_name": "研发工程师",
+      "teams": ["platform-ai"],
+      "ui_role": "engineer",
+      "organization_member": true,
+      "governance_roles": ["engineer"],
+      "grants": ["resource:read", "resource:write", "job:read"]
+    },
+    {
+      "token": "dev-admin-token",
+      "subject_id": "user-admin",
+      "display_name": "平台管理员",
+      "teams": ["platform-ai"],
+      "ui_role": "admin",
+      "organization_member": true,
+      "governance_roles": ["admin"],
+      "grants": ["resource:read", "resource:write", "job:read"]
+    },
     {
       "token": "dev-owner-token",
       "subject_id": "user-owner",
-      "display_name": "Demo Owner",
+      "display_name": "Demo Engineer (Legacy Owner)",
       "teams": ["platform-ai"],
-      "ui_role": "maintainer",
+      "ui_role": "engineer",
       "organization_member": true,
-      "governance_roles": ["owner"],
+      "governance_roles": ["engineer"],
       "grants": ["resource:read", "resource:write", "job:read"]
     },
     {
       "token": "dev-reviewer-token",
       "subject_id": "user-reviewer",
-      "display_name": "Demo Reviewer",
+      "display_name": "Demo Admin (Legacy Reviewer)",
       "teams": ["platform-ai"],
-      "ui_role": "member",
+      "ui_role": "admin",
       "organization_member": true,
-      "governance_roles": ["reviewer"],
-      "grants": ["resource:read", "job:read"]
+      "governance_roles": ["admin"],
+      "grants": ["resource:read", "resource:write", "job:read"]
     },
     {
       "token": "dev-publisher-token",
       "subject_id": "user-publisher",
-      "display_name": "Demo Publisher",
+      "display_name": "Demo Admin (Legacy Publisher)",
       "teams": ["platform-ai"],
-      "ui_role": "administrator",
+      "ui_role": "admin",
       "organization_member": true,
-      "governance_roles": ["owner", "publisher"],
+      "governance_roles": ["admin"],
       "grants": ["resource:read", "resource:write", "job:read"]
     },
     {
       "token": "dev-validator-token",
       "subject_id": "user-validator",
-      "display_name": "Demo Validator",
+      "display_name": "System Validator",
       "teams": ["platform-ai"],
       "ui_role": "member",
       "organization_member": true,
@@ -44,7 +64,7 @@
     {
       "token": "dev-member-token",
       "subject_id": "user-member",
-      "display_name": "Demo Member",
+      "display_name": "只读访客",
       "teams": ["other-team"],
       "ui_role": "member",
       "organization_member": true,

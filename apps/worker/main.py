@@ -107,6 +107,23 @@ class Worker:
         payload = job.payload
         kind = ResourceKind(str(payload["kind"]))
         slug = str(payload["slug"])
+
+        if getattr(container, "verification", None) is not None and job.version_public_id:
+            result = container.verification.verify_version(
+                auth=_VALIDATOR_AUTH,
+                version_public_id=job.version_public_id,
+                correlation_id=job.correlation_id,
+                auto_transition=True,
+            )
+            return {
+                "validated": result.run.status == "passed",
+                "verification_id": result.run.public_id,
+                "verifier_mode": result.run.verifier_mode,
+                "overall_score": result.run.overall_score,
+                "version_status": result.version_status,
+                "summary": result.run.summary,
+            }
+
         loaded = container.manifest_loader.load(kind, slug)
 
         version = container.versions.get(_VALIDATOR_AUTH.actor, job.version_public_id, _VALIDATOR_AUTH.visibility_scope())

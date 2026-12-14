@@ -24,6 +24,14 @@ from .application.rollback import RollbackService
 from .application.search_service import DocumentCache, SearchServiceFactory
 from .application.snapshots import SnapshotService
 from .application.versions import VersionQueryService
+from .application.stage_workflow_service import StageWorkflowService
+from .application.verification_service import VerificationService
+from .repositories.sql_stage_workflows import (
+    MemoryStageWorkflowRepository,
+    SqlStageWorkflowRepository,
+    StageWorkflowRepository,
+)
+from .repositories.sql_verification import MemoryVerificationRepository, SqlVerificationRepository, VerificationRepository
 from .config import Settings, get_settings
 from .domain.discovery import build_decider
 from .domain.registration import build_drafter
@@ -110,6 +118,10 @@ class Container:
     #: Builds a review of one run from its snapshot and usage rows. Needs persistence, so it
     #: is absent without MySQL and the endpoint fails closed.
     review: object | None = None
+    verification_repo: VerificationRepository | None = None
+    verification: VerificationService | None = None
+    stage_workflow_repo: StageWorkflowRepository | None = None
+    stage_workflows: StageWorkflowService | None = None
     mysql_engine: object = None
 
 
@@ -176,10 +188,38 @@ def build_container(settings: Settings | None = None) -> Container:
     llm = build_llm_client(settings.external_llm)
     decider = build_decider(llm)
     drafter = build_drafter(llm)
+    verification_repo: VerificationRepository = (
+        SqlVerificationRepository(uow_factory._sessionmaker)  # type: ignore[attr-defined]
+        if settings.mysql.enabled and hasattr(uow_factory, "_sessionmaker")
+        else MemoryVerificationRepository()
+    )
+    verification = VerificationService(
+        uow_factory,
+        manifest_loader,
+        verification_repo,
+        container.governance,
+        llm=llm,
+    )
+    stage_workflow_repo: StageWorkflowRepository = (
+        SqlStageWorkflowRepository(uow_factory._sessionmaker)  # type: ignore[attr-defined]
+        if settings.mysql.enabled and hasattr(uow_factory, "_sessionmaker")
+        else MemoryStageWorkflowRepository()
+    )
+    stage_workflows = StageWorkflowService(
+        uow_factory,
+        stage_workflow_repo,
+        verification_repo=verification_repo,
+    )
+    container.search._verification_repo = verification_repo
+    container.search._stage_workflow_repo = stage_workflow_repo
     return replace(
         container,
         discovery=DiscoveryService(container.search, decider),
         drafter=drafter,
+        verification_repo=verification_repo,
+        verification=verification,
+        stage_workflow_repo=stage_workflow_repo,
+        stage_workflows=stage_workflows,
         draft_comparer=DraftComparer(uow_factory),
         draft_commit=(
             None

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from ..auth import AuthContext
 from ..domain import lifecycle as lifecycle_rules
-from ..domain.capabilities import is_owner, is_publisher, is_validator
+from ..domain.capabilities import is_admin, is_engineer, is_validator
 from ..domain.dependencies import parse_version_range, select_highest_stable, version_satisfies
 from ..domain.errors import (
     ConflictError,
@@ -292,30 +292,47 @@ class GovernanceService:
 
     def _check_gate(self, auth, version, transition, uow, request) -> None:
         gates = transition.gates
-        target = transition.target
 
         if lifecycle_rules.TransitionGate.APPROVAL_VALID in gates:
-            self._require_approval(uow, version)
+            self._require_approval(uow, version, transition)
         if lifecycle_rules.TransitionGate.PUBLICATION_READY in gates:
             self._require_publication_ready(auth, uow, version)
         if lifecycle_rules.TransitionGate.DEPRECATION_PLAN in gates:
+            if not is_engineer(auth):
+                raise PermissionDeniedError(message="deprecation requires engineer or admin role")
+            self._assert_resource_control(auth, version)
             if not request.reason:
                 raise ValidationError(code=ErrorCode.REVIEW_EVIDENCE_MISSING, message="deprecation requires a reason")
         if lifecycle_rules.TransitionGate.RETIREMENT_READY in gates:
+            if not is_engineer(auth):
+                raise PermissionDeniedError(message="retirement requires engineer or admin role")
+            self._assert_resource_control(auth, version)
             if not request.reason:
                 raise ValidationError(code=ErrorCode.REVIEW_EVIDENCE_MISSING, message="retirement requires a reason")
         if lifecycle_rules.TransitionGate.DEPRECATION_REVERSAL_APPROVED in gates:
-            # Uses the shared predicate so /v1/auth/me cannot disagree with this.
-            if not (is_owner(auth) and is_publisher(auth)):
-                raise PermissionDeniedError(message="deprecation reversal requires owner and publisher approval")
+            if not is_engineer(auth):
+                raise PermissionDeniedError(message="deprecation reversal requires engineer or admin role")
+            self._assert_resource_control(auth, version)
         if lifecycle_rules.TransitionGate.VALIDATION_PASSED in gates:
             if not is_validator(auth):
-                raise PermissionDeniedError(message="validation completion requires a validator")
+                raise PermissionDeniedError(message="validation completion requires system worker or admin role")
         if lifecycle_rules.TransitionGate.CANDIDATE_FREEZE in gates:
-            if not is_owner(auth):
-                raise PermissionDeniedError(message="submitting validation requires owner role")
+            if not is_engineer(auth):
+                raise PermissionDeniedError(message="submitting validation requires engineer or admin role")
+            self._assert_resource_control(auth, version)
 
-    def _require_approval(self, uow, version) -> None:
+    def _require_approval(self, uow, version, transition=None) -> None:
+        # Automated verification gate (validating -> approved) records both
+        # validated_at and approved_at and allows the author/admin to confirm
+        # publication directly without a second manual reviewer.
+        if (
+            transition is not None
+            and transition.source is LifecycleState.APPROVED
+            and transition.target is LifecycleState.PUBLISHED
+            and version.validated_at is not None
+            and version.approved_at is not None
+        ):
+            return
         reviews = uow.reviews.list_for_version(version.public_id, include_invalidated=False)
         approved = any(
             review.decision is ReviewDecision.APPROVE
@@ -326,12 +343,13 @@ class GovernanceService:
         if not approved:
             raise ValidationError(
                 code=ErrorCode.REVIEW_REQUIRED,
-                message="an independent valid approval review is required",
+                message="an automated verification pass or an independent approval review is required",
             )
 
     def _require_publication_ready(self, auth, uow, version) -> None:
-        if not is_publisher(auth):
-            raise PermissionDeniedError(message="publication requires publisher role")
+        if not is_engineer(auth):
+            raise PermissionDeniedError(message="publication requires engineer or admin role")
+        self._assert_resource_control(auth, version)
         metadata = uow.metadata.get_snapshot(version.public_id)
         resolved = self._resolve_dependencies(uow, version, metadata)
         for dependency in resolved.dependencies:
@@ -435,9 +453,21 @@ class GovernanceService:
         return page.items[0].public_id if page.items else None
 
     def _assert_owner(self, auth, resource) -> None:
-        if not is_owner(auth):
-            if resource.owner_team not in auth.teams:
-                raise PermissionDeniedError(message="caller is not the resource owner")
+        if is_admin(auth):
+            return
+        if not is_engineer(auth):
+            raise PermissionDeniedError(message="caller requires engineer or admin role")
+        if resource.created_by != auth.actor.subject_id and resource.owner_team not in auth.teams:
+            raise PermissionDeniedError(message="caller is not the resource owner")
+
+    def _assert_resource_control(self, auth, version) -> None:
+        if is_admin(auth) or auth.actor.actor_type.value == "worker":
+            return
+        if version.created_by == auth.actor.subject_id:
+            return
+        if version.owner_team in auth.teams or version.owner_team == "unassigned":
+            return
+        raise PermissionDeniedError(message="engineers may only publish or modify their own team's resources")
 
     def _assert_owner_or_member(self, auth, version) -> None:
         if auth.organization_member:

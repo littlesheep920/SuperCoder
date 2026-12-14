@@ -1,0 +1,96 @@
+{
+  "schema_version": "1",
+  "kind": "tool",
+  "slug": "eng-sql-lint-tool",
+  "name": "SQL 性能与安全规范静态检查工具",
+  "version": "1.0.0",
+  "description": "确定性 Python 工具，在编码与代码审查阶段静态检测 SQL 语句中的 SELECT *、无 WHERE 更新/删除、前导通配符 LIKE 以及 ORDER BY RAND() 等高危写法，返回结构化诊断 JSON。",
+  "aliases": [
+    "SQL静态检查",
+    "慢查询规范扫描工具",
+    "sql-lint-checker"
+  ],
+  "tags": [
+    "sql",
+    "lint",
+    "database",
+    "performance",
+    "deterministic"
+  ],
+  "categories": [
+    "developer-tools/database"
+  ],
+  "runtimes": [
+    "claude-code",
+    "cursor",
+    "kiro"
+  ],
+  "inputs": [
+    {
+      "name": "request",
+      "type": "json",
+      "required": true,
+      "description": "包含 sql 字符串的 JSON 对象。",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sql"],
+        "properties": {
+          "sql": { "type": "string", "minLength": 1, "maxLength": 100000 }
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "report",
+      "type": "json",
+      "required": true,
+      "description": "检查结果，含 passed 布尔值与 findings 列表。",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["passed", "findings"],
+        "properties": {
+          "passed": { "type": "boolean" },
+          "findings": { "type": "array" }
+        }
+      }
+    }
+  ],
+  "permissions": [
+    {
+      "name": "process:execute",
+      "scope": "resource",
+      "effect": "allow",
+      "approval_required": false,
+      "reason": "在隔离沙箱内运行纯标准库 Python 静态 SQL 规则检查。"
+    }
+  ],
+  "dependencies": [],
+  "entrypoint": "tool.py",
+  "status": "draft",
+  "owner_team": "platform-ai",
+  "tool": {
+    "execution_mode": "python",
+    "parameters_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sql"],
+      "properties": {
+        "sql": { "type": "string", "minLength": 1, "maxLength": 100000 }
+      }
+    },
+    "returns_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed", "findings"],
+      "properties": {
+        "passed": { "type": "boolean" },
+        "findings": { "type": "array" }
+      }
+    },
+    "deterministic": true,
+    "timeout_seconds": 5
+  }
+}

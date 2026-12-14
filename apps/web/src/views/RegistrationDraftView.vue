@@ -448,57 +448,58 @@ button.ghost {
   padding: 0.6rem 0.8rem;
   border-radius: 6px;
   margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
 }
 .notice.error {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background: var(--danger-soft);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  color: var(--danger);
 }
 .notice.readonly {
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  color: #4b5563;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
 }
 .notice.degraded {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
+  background: var(--warn-soft);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: var(--warn);
 }
 .result {
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
+  gap: 14px;
 }
 .not-created {
   margin: 0;
-  padding: 0.6rem 0.8rem;
-  border-radius: 6px;
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
-  color: #075985;
-  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--info-soft);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  color: var(--info);
+  font-weight: 500;
 }
 .validation h3,
 .needs h3,
 .manifest h3 {
-  margin: 0 0 0.3rem;
-  font-size: 1rem;
+  margin: 0 0 6px;
+  font-size: 14px;
 }
-/* This console is dark-themed; a heading inheriting the page colour would vanish
-   against the light status panels. Pin an explicit colour per panel. */
 .validation.invalid {
-  border: 1px solid #fecaca;
-  background: #fef2f2;
-  border-radius: 8px;
-  padding: 0.7rem 0.9rem;
-  color: #7f1d1d;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  background: var(--danger-soft);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  color: var(--danger);
 }
 .validation.valid {
-  border: 1px solid #bbf7d0;
-  background: #f0fdf4;
-  border-radius: 8px;
-  padding: 0.7rem 0.9rem;
-  color: #14532d;
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  background: var(--ok-soft);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  color: var(--ok);
 }
 .validation.invalid h3,
 .validation.valid h3 {
@@ -507,131 +508,125 @@ button.ghost {
 .validation ul,
 .needs ul,
 .warnings ul {
-  margin: 0.3rem 0;
-  padding-left: 1.2rem;
+  margin: 6px 0;
+  padding-left: 18px;
 }
 .note {
-  margin: 0.3rem 0 0;
-  font-size: 0.85rem;
-  color: #374151;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--text-2);
 }
 .manifest-editor {
   width: 100%;
   margin: 0;
-  padding: 0.8rem;
-  background: #0f172a;
-  color: #e2e8f0;
-  border: 1px solid #1e293b;
-  border-radius: 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.82rem;
-  line-height: 1.5;
+  padding: 12px 14px;
+  background: var(--surface-0);
+  color: var(--text-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
   resize: vertical;
   white-space: pre;
   overflow-x: auto;
 }
 .manifest pre {
   margin: 0;
-  padding: 0.8rem;
-  background: #0f172a;
-  color: #e2e8f0;
-  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--surface-0);
+  color: var(--text-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   overflow-x: auto;
-  font-size: 0.82rem;
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 .warnings summary {
   cursor: pointer;
-  color: #4b5563;
+  color: var(--text-2);
 }
 .meta {
   margin: 0;
-  font-size: 0.8rem;
-  color: #6b7280;
+  font-size: 12px;
+  color: var(--text-3);
 }
-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.85em;
-}
-
-/* --- diff and commit --- */
 .diff-block h3,
 .commit-block h3 {
-  margin: 0 0 0.3rem;
-  font-size: 1rem;
+  margin: 0 0 6px;
+  font-size: 14px;
 }
 .diff-block,
 .commit-block {
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 0.7rem 0.9rem;
-  background: #111827;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow-1);
 }
 .note.new-resource {
-  color: #166534;
+  color: var(--ok);
 }
 .note.replace-warning {
-  color: #9a3412;
+  color: var(--warn);
   font-weight: 600;
 }
 .unified pre {
-  margin: 0.4rem 0 0;
-  padding: 0.6rem;
-  background: #020617;
-  border-radius: 6px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  background: var(--surface-0);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
   overflow-x: auto;
-  font-size: 0.78rem;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.5;
   max-height: 18rem;
   white-space: pre-wrap;
   word-break: break-word;
 }
 .unified summary {
   cursor: pointer;
-  color: #9ca3af;
-  font-size: 0.85rem;
+  color: var(--text-2);
+  font-size: 12.5px;
 }
 .paths {
-  margin: 0.5rem 0 0;
-  padding-left: 1.1rem;
-  font-size: 0.82rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
 }
 .paths .changed {
-  color: #fbbf24;
+  color: var(--warn);
 }
 .paths .added {
-  color: #4ade80;
+  color: var(--ok);
 }
 .paths .removed {
-  color: #f87171;
+  color: var(--danger);
 }
 .commit-block label {
   display: block;
-  font-size: 0.9rem;
+  font-size: 12.5px;
   font-weight: 600;
-  margin: 0.5rem 0 0.2rem;
+  margin: 8px 0 4px;
 }
 .commit-block input[type="text"] {
   width: 100%;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  font: inherit;
 }
 .commit-block label.confirm {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 8px;
   font-weight: 400;
-  margin: 0.7rem 0 0.4rem;
+  margin: 12px 0 8px;
+  color: var(--text-1);
 }
 .note.blockers {
-  color: #b45309;
+  color: var(--warn);
 }
 .notice.created {
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
-  color: #075985;
+  background: var(--ok-soft);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  color: var(--ok);
 }
 </style>

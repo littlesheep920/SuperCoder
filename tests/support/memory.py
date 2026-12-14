@@ -312,12 +312,39 @@ class _MemoryVersionRepository:
             )
         manifest = dict(record.manifest)
         manifest["status"] = update.target_status.value
+        validated_at = record.validated_at
+        approved_at = record.approved_at
+        published_at = record.published_at
+        deprecated_at = record.deprecated_at
+        retired_at = record.retired_at
+        if update.target_status is LifecycleState.PENDING_REVIEW:
+            validated_at = update.changed_at
+        elif update.target_status is LifecycleState.APPROVED:
+            approved_at = update.changed_at
+            if update.expected_status is LifecycleState.VALIDATING:
+                validated_at = update.changed_at
+        elif update.target_status is LifecycleState.PUBLISHED:
+            published_at = update.changed_at
+            if update.expected_status is LifecycleState.DEPRECATED:
+                deprecated_at = None
+        elif update.target_status is LifecycleState.DEPRECATED:
+            deprecated_at = update.changed_at
+        elif update.target_status is LifecycleState.RETIRED:
+            retired_at = update.changed_at
+        elif update.target_status is LifecycleState.DRAFT:
+            validated_at = None
+            approved_at = None
         updated = replace(
             record,
             status=update.target_status,
             status_changed_at=update.changed_at,
             status_changed_by=update.changed_by,
             status_reason=update.reason,
+            validated_at=validated_at,
+            approved_at=approved_at,
+            published_at=published_at,
+            deprecated_at=deprecated_at,
+            retired_at=retired_at,
             manifest_snapshot_hash=update.manifest_snapshot_hash_after,
             manifest=manifest,
             row_version=record.row_version + 1,

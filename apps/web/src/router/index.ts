@@ -12,6 +12,8 @@ import RegistrationDraftView from "../views/RegistrationDraftView.vue";
 import JobsView from "../views/JobsView.vue";
 import AuditLogView from "../views/AuditLogView.vue";
 import WorkflowRunsView from "../views/WorkflowRunsView.vue";
+import WorkflowTemplatesView from "../views/WorkflowTemplatesView.vue";
+import ProjectsView from "../views/ProjectsView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -33,7 +35,9 @@ export const router = createRouter({
     { path: "/jobs", component: JobsView },
     // Workflow runs and their reviews. A run's snapshot is what it pinned, not the
     // definition as it reads today, so the screen shows the snapshot.
-    { path: "/workflows", component: WorkflowRunsView },
+    { path: "/workflows", component: WorkflowTemplatesView },
+    { path: "/projects", component: ProjectsView },
+    { path: "/workflow-runs", component: WorkflowRunsView },
     // Governance history. The hash chain is checked client-side per page, so a
     // break is visible without trusting the server to volunteer it.
     { path: "/audit", component: AuditLogView },

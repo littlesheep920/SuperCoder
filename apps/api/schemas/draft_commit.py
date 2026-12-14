@@ -55,6 +55,8 @@ class DraftCommitRequest(BaseModel):
     manifest: dict[str, Any]
     reason: str = Field(min_length=1, max_length=2000)
     confirmed: bool = False
+    body: str | None = Field(default=None, max_length=200_000)
+    eval_cases: list[dict[str, Any]] | None = None
 
 
 class DraftCommitResponse(BaseModel):

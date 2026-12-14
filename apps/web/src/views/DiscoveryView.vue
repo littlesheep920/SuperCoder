@@ -362,55 +362,68 @@ function similarityTitle(hit: SearchHit): string {
 .discovery {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .columns {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 300px;
-  gap: 12px;
+  grid-template-columns: 230px minmax(0, 1fr) 310px;
+  gap: 14px;
   align-items: start;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1120px) {
   .columns {
     grid-template-columns: 1fr;
   }
 }
 .panel {
-  border: 1px solid var(--border, #d8dee9);
-  border-radius: 6px;
-  padding: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-1);
 }
 .panel h3 {
-  margin: 0 0 8px;
-  font-size: 14px;
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  color: var(--text-1);
 }
 fieldset {
   border: 0;
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   padding: 0;
 }
 legend {
-  font-size: 12px;
-  color: #667;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
   padding: 0;
+  margin-bottom: 6px;
 }
 .check {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
-  margin: 2px 0;
+  color: var(--text-2);
+  margin: 4px 0;
+  cursor: pointer;
 }
 .field {
   display: block;
   font-size: 12px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+  color: var(--text-2);
 }
 .field input {
   width: 100%;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 .hint {
-  font-size: 11px;
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-3);
 }
 .hit-list {
   list-style: none;
@@ -418,35 +431,45 @@ legend {
   padding: 0;
 }
 .hit {
-  border: 1px solid var(--border, #e3e8ef);
-  border-radius: 5px;
-  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
   margin-bottom: 8px;
   cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.hit:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
 }
 .hit.active {
-  border-color: #2f9e8f;
-  background: rgba(47, 158, 143, 0.06);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .hit-head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .rank {
-  font-family: monospace;
-  color: #2f9e8f;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-text);
 }
 .hit-desc {
   margin: 6px 0;
   font-size: 13px;
   line-height: 1.5;
+  color: var(--text-2);
 }
 .hit-meta {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
+  color: var(--text-3);
 }
 .scores {
   width: 100%;
@@ -456,18 +479,22 @@ legend {
 .scores th,
 .scores td {
   text-align: left;
-  padding: 2px 4px;
-  border-bottom: 1px solid #eee;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 .scores th {
-  font-weight: normal;
-  color: #556;
+  font-weight: 500;
+  color: var(--text-3);
+  background: transparent;
 }
 .chip {
-  display: inline-block;
-  border: 1px solid #cfd8e3;
-  border-radius: 10px;
-  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-2);
+  border-radius: 999px;
+  padding: 1px 8px;
   margin: 0 4px 4px 0;
   font-size: 11px;
 }
@@ -476,14 +503,17 @@ legend {
   margin: 0;
 }
 .evidence dt {
-  color: #667;
+  color: var(--text-3);
+  font-size: 11.5px;
+  margin-top: 6px;
 }
 .evidence dd {
-  margin: 0 0 6px;
+  margin: 2px 0 6px;
   word-break: break-all;
+  color: var(--text-1);
 }
 .mono {
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 .small {
   font-size: 12px;
@@ -491,13 +521,16 @@ legend {
 .debug-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 .degraded {
   margin-top: 10px;
-  border-left: 3px solid #d08b2c;
-  padding-left: 10px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-soft);
+  padding: 8px 12px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   font-size: 13px;
+  color: var(--warn);
 }
 .degraded ul {
   margin: 4px 0;

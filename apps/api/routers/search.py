@@ -11,6 +11,7 @@ they travel in headers instead of silently changing the contract:
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, Field
 
 from ..application.search_service import SearchServiceFactory
 from ..auth import AuthContext
@@ -175,3 +176,90 @@ def search_resources(
         page=PageInfo(limit=body.limit, has_more=False, next_cursor=None),
         took_ms=outcome.took_ms,
     )
+
+
+class StageSearchRequestBody(BaseModel):
+    query: str = Field(default="", max_length=2000)
+    workflow_template_id: str | None = None
+    workflow_stage_id: str | None = None
+    kinds: list[str] = Field(default_factory=list)
+    statuses: list[str] = Field(default_factory=lambda: ["published"])
+    verified_only: bool = False
+    strict_stage: bool = False
+    stage_boost: bool = True
+    ranking_profile: str = Field(default="hybrid", pattern="^(hybrid|keyword|semantic)$")
+    limit: int = Field(default=20, ge=1, le=50)
+
+
+@router.post("/search/stage-resources")
+def search_stage_resources(
+    body: StageSearchRequestBody,
+    response: Response,
+    container: Container = Depends(get_container),
+    auth: AuthContext = Depends(get_auth),
+):
+    """Stage-priority + verification quality + reuse-boosted hybrid search."""
+
+    factory: SearchServiceFactory = container.search
+    filters = SearchFilters(
+        kinds=frozenset(body.kinds),
+        statuses=frozenset(body.statuses),
+        workflow_template_id=body.workflow_template_id,
+        workflow_stage_id=body.workflow_stage_id,
+        strict_stage=body.strict_stage,
+        verified_only=body.verified_only,
+        stage_boost=body.stage_boost,
+    )
+    result = factory.search(
+        scope=auth.visibility_scope(),
+        query=body.query,
+        filters=filters,
+        profile=RankingProfile(body.ranking_profile),
+        sort=SearchSort.RELEVANCE,
+        limit=body.limit,
+    )
+    outcome = result.outcome
+    items = []
+    for candidate in outcome.results:
+        doc = candidate.document
+        stage_matched = bool(
+            (body.workflow_stage_id and body.workflow_stage_id in doc.workflow_stage_ids)
+            or (
+                not body.workflow_stage_id
+                and body.workflow_template_id
+                and body.workflow_template_id in doc.workflow_template_ids
+            )
+        )
+        highlights = _highlights(doc, body.query) if body.query.strip() else []
+        if not highlights:
+            fallback = _summary_excerpt(doc)
+            highlights = [fallback] if fallback else []
+        items.append(
+            {
+                "rank": len(items) + 1,
+                "score": max(0.0, candidate.score),
+                "score_components": dict(candidate.score_components),
+                "stage_matched": stage_matched,
+                "stage_labels": list(doc.stage_labels),
+                "verification_passed": doc.verification_passed,
+                "verification_score": doc.verification_score,
+                "reuse_count": doc.reuse_count,
+                "resource_id": doc.resource_public_id,
+                "version_id": doc.version_public_id,
+                "kind": doc.kind,
+                "slug": doc.slug,
+                "name": doc.name,
+                "version": doc.version,
+                "status": doc.status,
+                "description": doc.description,
+                "artifact_hash": doc.artifact_hash,
+                "highlights": highlights,
+            }
+        )
+    response.headers["X-Search-Degraded"] = ",".join(outcome.degraded)
+    response.headers["X-Index-Revision"] = outcome.index_revision or ""
+    return {
+        "items": items,
+        "degraded": list(outcome.degraded),
+        "took_ms": outcome.took_ms,
+    }

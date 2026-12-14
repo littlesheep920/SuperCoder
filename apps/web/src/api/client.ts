@@ -22,7 +22,13 @@ import type {
   SearchDiagnostics,
   SearchRequest,
   SearchResponse,
+  ProjectInstanceItem,
+  StageDepositedResource,
+  StageReuseEvent,
+  StageSearchHit,
+  VerificationRun,
   WorkflowDefinition,
+  WorkflowTemplateItem,
   WorkflowRunReview,
   WorkflowRunSummary,
 } from "./types";
@@ -422,5 +428,123 @@ export const api = {
       headers: { "If-Match": `"${runId}:${body.row_version}"` },
       body: JSON.stringify(body),
     }),
+
+  // ---------------------------------------------------------------- verification
+
+  verifyVersion: (versionId: string, body: { auto_transition?: boolean } = {}) =>
+    request<VerificationRun>(`/resource-versions/${versionId}/verify`, {
+      method: "POST",
+      body: JSON.stringify({ auto_transition: body.auto_transition ?? true }),
+    }),
+
+  listVerifications: (versionId: string) =>
+    request<{ items: VerificationRun[]; latest: VerificationRun | null }>(
+      `/resource-versions/${versionId}/verifications`,
+    ),
+
+  // ------------------------------------------------ stage workflow templates & projects
+
+  listWorkflowTemplates: () =>
+    request<{ items: WorkflowTemplateItem[] }>("/workflow-templates"),
+
+  getWorkflowTemplate: (templateId: string) =>
+    request<WorkflowTemplateItem>(`/workflow-templates/${templateId}`),
+
+  createWorkflowTemplate: (body: {
+    name: string;
+    description: string;
+    category?: string;
+    is_public?: boolean;
+    stages: { title: string; description: string; stage_key?: string }[];
+  }) =>
+    request<WorkflowTemplateItem>("/workflow-templates", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  updateWorkflowTemplate: (
+    templateId: string,
+    body: {
+      name: string;
+      description: string;
+      category?: string;
+      is_public?: boolean;
+      stages: { stage_id?: string; title: string; description: string; stage_key?: string }[];
+    },
+  ) =>
+    request<WorkflowTemplateItem>(`/workflow-templates/${templateId}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  deleteWorkflowTemplate: (templateId: string) =>
+    request<void>(`/workflow-templates/${templateId}`, { method: "DELETE" }),
+
+  listStageResources: (templateId: string, stageId: string) =>
+    request<{ items: StageDepositedResource[] }>(
+      `/workflow-templates/${templateId}/stages/${stageId}/resources`,
+    ),
+
+  bindStageResource: (
+    templateId: string,
+    stageId: string,
+    body: { resource_id: string; version_id?: string; source_project_id?: string; note?: string },
+  ) =>
+    request<StageDepositedResource>(
+      `/workflow-templates/${templateId}/stages/${stageId}/resources`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+
+  unbindStageResource: (templateId: string, stageId: string, resourceId: string) =>
+    request<void>(`/workflow-templates/${templateId}/stages/${stageId}/resources/${resourceId}`, {
+      method: "DELETE",
+    }),
+
+  listProjects: (templateId?: string) =>
+    request<{ items: ProjectInstanceItem[] }>(
+      `/projects${templateId ? `?template_id=${encodeURIComponent(templateId)}` : ""}`,
+    ),
+
+  getProject: (projectId: string) => request<ProjectInstanceItem>(`/projects/${projectId}`),
+
+  createProject: (body: { template_id: string; name: string; description: string }) =>
+    request<ProjectInstanceItem>("/projects", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  advanceProjectStage: (
+    projectId: string,
+    body: { current_stage_id?: string; status?: "active" | "completed" | "archived" },
+  ) =>
+    request<ProjectInstanceItem>(`/projects/${projectId}/stage`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+
+  recordStageReuse: (
+    projectId: string,
+    stageId: string,
+    body: { resource_id: string; version_id?: string; feedback?: "adopted" | "helpful" | "needs_work"; comment?: string },
+  ) =>
+    request<StageReuseEvent & { resource_reuse_count: number }>(
+      `/projects/${projectId}/stages/${stageId}/reuse`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+
+  searchStageResources: (body: {
+    query?: string;
+    workflow_template_id?: string;
+    workflow_stage_id?: string;
+    kinds?: string[];
+    verified_only?: boolean;
+    strict_stage?: boolean;
+    stage_boost?: boolean;
+    limit?: number;
+  }) =>
+    request<{ items: StageSearchHit[]; degraded: string[]; took_ms: number }>(
+      "/search/stage-resources",
+      { method: "POST", body: JSON.stringify(body) },
+    ),
 
 };

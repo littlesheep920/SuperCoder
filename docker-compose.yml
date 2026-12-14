@@ -40,6 +40,7 @@ services:
       # required: the API maps six tables that only 0002 creates.
       - ./infra/migrations/0001_stage0_contract.sql:/docker-entrypoint-initdb.d/0001_stage0_contract.sql:ro
       - ./infra/migrations/0002_stage1_extensions.sql:/docker-entrypoint-initdb.d/0002_stage1_extensions.sql:ro
+      - ./infra/migrations/0003_stage_reuse_and_verification.sql:/docker-entrypoint-initdb.d/0003_stage_reuse_and_verification.sql:ro
     ports:
       # Local inspection only; never expose this in a shared environment.
       - "3306:3306"
@@ -110,6 +111,12 @@ services:
       SUPERCODER_MYSQL_PASSWORD: ${SUPERCODER_MYSQL_PASSWORD:-supercoder}
       SUPERCODER_GIT_REPOSITORY_ROOT: /app
       SUPERCODER_GIT_READ_ONLY: "true"
+      SUPERCODER_EXTERNAL_LLM_ENABLED: ${SUPERCODER_EXTERNAL_LLM_ENABLED:-false}
+      SUPERCODER_EXTERNAL_LLM_PROVIDER: ${SUPERCODER_EXTERNAL_LLM_PROVIDER:-disabled}
+      SUPERCODER_EXTERNAL_LLM_BASE_URL: ${SUPERCODER_EXTERNAL_LLM_BASE_URL:-}
+      SUPERCODER_EXTERNAL_LLM_MODEL: ${SUPERCODER_EXTERNAL_LLM_MODEL:-}
+      SUPERCODER_EXTERNAL_LLM_MAX_OUTPUT_TOKENS: ${SUPERCODER_EXTERNAL_LLM_MAX_OUTPUT_TOKENS:-2048}
+      SUPERCODER_LLM_API_KEY: ${SUPERCODER_LLM_API_KEY:-}
       SUPERCODER_DEV_AUTH_TOKENS_FILE: /app/scripts/dev_tokens.json
     volumes:
       # Same checkout as the API, read-only here: the seed step only reads
@@ -133,6 +140,12 @@ services:
       SUPERCODER_MYSQL_PASSWORD: ${SUPERCODER_MYSQL_PASSWORD:-supercoder}
       SUPERCODER_GIT_REPOSITORY_ROOT: /app
       SUPERCODER_GIT_READ_ONLY: "true"
+      SUPERCODER_EXTERNAL_LLM_ENABLED: ${SUPERCODER_EXTERNAL_LLM_ENABLED:-false}
+      SUPERCODER_EXTERNAL_LLM_PROVIDER: ${SUPERCODER_EXTERNAL_LLM_PROVIDER:-disabled}
+      SUPERCODER_EXTERNAL_LLM_BASE_URL: ${SUPERCODER_EXTERNAL_LLM_BASE_URL:-}
+      SUPERCODER_EXTERNAL_LLM_MODEL: ${SUPERCODER_EXTERNAL_LLM_MODEL:-}
+      SUPERCODER_EXTERNAL_LLM_MAX_OUTPUT_TOKENS: ${SUPERCODER_EXTERNAL_LLM_MAX_OUTPUT_TOKENS:-2048}
+      SUPERCODER_LLM_API_KEY: ${SUPERCODER_LLM_API_KEY:-}
     volumes:
       # The worker validates what the API registered, so it must read the same
       # checkout. Read-only: validation never writes.

@@ -35,6 +35,12 @@ _EXPECTED_TABLES = frozenset(
         "job",
         "job_event",
         "audit_log",
+        "resource_verification_run",
+        "workflow_template",
+        "workflow_stage",
+        "project_instance",
+        "stage_resource_binding",
+        "stage_reuse_event",
     }
 )
 

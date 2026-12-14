@@ -86,6 +86,9 @@ _RULE_DATA: Final[
     (LifecycleState.VALIDATING, LifecycleState.PENDING_REVIEW): frozenset(
         {TransitionGate.VALIDATION_PASSED}
     ),
+    (LifecycleState.VALIDATING, LifecycleState.APPROVED): frozenset(
+        {TransitionGate.VALIDATION_PASSED}
+    ),
     (LifecycleState.VALIDATING, LifecycleState.RETIRED): frozenset(
         {TransitionGate.UNPUBLISHED_WITHDRAWAL}
     ),

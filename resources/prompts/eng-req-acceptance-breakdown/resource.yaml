@@ -1,0 +1,63 @@
+{
+  "schema_version": "1",
+  "kind": "prompt",
+  "slug": "eng-req-acceptance-breakdown",
+  "name": "需求验收标准与边界条件拆解提示词",
+  "version": "1.0.0",
+  "description": "将模糊的业务需求描述拆解为可测试的 Given/When/Then 验收标准、关键边界条件、异常失败路径与待澄清信息缺口，适用于研发工作流的需求分析阶段。",
+  "aliases": [
+    "需求拆解提示词",
+    "验收标准生成器",
+    "acceptance-criteria-breakdown"
+  ],
+  "tags": [
+    "requirements",
+    "acceptance-criteria",
+    "edge-cases",
+    "engineering"
+  ],
+  "categories": [
+    "software-development/requirements"
+  ],
+  "runtimes": [
+    "claude-code",
+    "cursor",
+    "openai-compatible-agent-runtime"
+  ],
+  "inputs": [
+    {
+      "name": "requirement",
+      "type": "text",
+      "required": true,
+      "description": "原始产品需求或用户故事描述。"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "acceptance_spec",
+      "type": "markdown",
+      "required": true,
+      "description": "包含核心场景、边界条件、异常路径与待确认问题的结构化验收文档。"
+    }
+  ],
+  "permissions": [],
+  "dependencies": [],
+  "entrypoint": "PROMPT.md",
+  "status": "draft",
+  "owner_team": "platform-ai",
+  "prompt": {
+    "prompt_type": "template",
+    "variables": [
+      {
+        "name": "requirement",
+        "type": "text",
+        "required": true,
+        "description": "待拆解的原始业务需求。"
+      }
+    ],
+    "models": [
+      "deepseek-chat",
+      "openai-compatible-chat-model"
+    ]
+  }
+}

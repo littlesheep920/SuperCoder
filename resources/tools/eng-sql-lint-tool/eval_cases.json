@@ -1,0 +1,22 @@
+{
+  "cases": [
+    {
+      "id": "unsafe-delete",
+      "name": "拦截无 WHERE 的高危删除",
+      "input": { "sql": "DELETE FROM user_orders" },
+      "assertions": {
+        "json_required_keys": ["passed", "findings"],
+        "must_contain": ["require-where-clause", "\"passed\": false"]
+      }
+    },
+    {
+      "id": "clean-query",
+      "name": "放行规范查询",
+      "input": { "sql": "SELECT id, status FROM user_orders WHERE tenant_id = 10 LIMIT 50" },
+      "assertions": {
+        "json_required_keys": ["passed", "findings"],
+        "must_contain": ["\"passed\": true"]
+      }
+    }
+  ]
+}

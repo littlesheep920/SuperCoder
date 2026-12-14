@@ -145,152 +145,164 @@ function reset(): void {
 .discovery {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  max-width: 60rem;
+  gap: 16px;
+  max-width: 960px;
 }
 .hint {
-  color: #555;
-  margin: 0.25rem 0 0;
+  color: var(--text-2);
+  margin: 4px 0 0;
+  font-size: 13px;
 }
 .ask {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 6px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-1);
 }
 .ask label {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 12.5px;
+  color: var(--text-2);
 }
 .ask textarea {
-  width: 100%;
-  padding: 0.6rem;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  font: inherit;
   resize: vertical;
 }
 .actions {
   display: flex;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
+  gap: 8px;
+  margin-top: 8px;
 }
-button {
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  border: 1px solid #2563eb;
-  background: #2563eb;
-  color: #fff;
-  cursor: pointer;
-  font: inherit;
+.actions button[type="submit"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
 }
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-button.ghost {
-  background: transparent;
-  color: #2563eb;
+.actions button[type="submit"]:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 .notice {
-  padding: 0.6rem 0.8rem;
-  border-radius: 6px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
   margin: 0;
+  font-size: 13px;
+  border: 1px solid var(--border-subtle);
 }
 .notice.error {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background: var(--danger-soft);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: var(--danger);
 }
 .notice.readonly {
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  color: #4b5563;
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text-2);
 }
 .notice.degraded {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
+  background: var(--warn-soft);
+  border-color: rgba(251, 191, 36, 0.4);
+  color: var(--warn);
 }
 .refusal {
-  border: 1px solid #fde68a;
-  background: #fffbeb;
-  border-radius: 8px;
-  padding: 0.8rem 1rem;
-  /* The console is dark-themed; a heading inheriting the page colour would
-     disappear against this light panel. */
-  color: #78350f;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: var(--warn-soft);
+  border-radius: var(--radius-lg);
+  padding: 14px 18px;
+  color: var(--text-1);
 }
 .refusal h3 {
-  margin: 0 0 0.4rem;
-  font-size: 1rem;
-  color: inherit;
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--warn);
 }
 .reason {
-  margin: 0 0 0.6rem;
-  color: #78350f;
+  margin: 0 0 10px;
+  color: var(--text-1);
 }
 .questions ul,
 .considered ul {
-  margin: 0.3rem 0 0;
-  padding-left: 1.2rem;
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--text-2);
 }
 .considered {
-  margin-top: 0.6rem;
+  margin-top: 10px;
 }
 .considered summary {
   cursor: pointer;
-  color: #4b5563;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.answer {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-1);
 }
 .answer h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1rem;
+  margin: 0 0 12px;
+  font-size: 14px;
 }
 .recommendations {
   margin: 0;
-  padding-left: 1.2rem;
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
+  gap: 10px;
 }
 .recommendations li {
-  padding: 0.6rem 0.8rem;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  transition: border-color 120ms ease;
+}
+.recommendations li:hover {
+  border-color: var(--border-strong);
 }
 .title {
   display: flex;
-  gap: 0.5rem;
+  gap: 8px;
   align-items: center;
   flex-wrap: wrap;
 }
 .title a {
   font-weight: 600;
-  color: #1d4ed8;
+  color: var(--accent-text);
   text-decoration: none;
+}
+.title a:hover {
+  text-decoration: underline;
 }
 .kind,
 .version {
-  font-size: 0.78rem;
-  padding: 0.05rem 0.4rem;
+  font-size: 11px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: #eef2ff;
-  color: #3730a3;
+  background: var(--info-soft);
+  color: var(--info);
+  border: 1px solid rgba(96, 165, 250, 0.3);
 }
 .why {
-  margin: 0.4rem 0 0.2rem;
+  margin: 8px 0 4px;
+  color: var(--text-1);
+  font-size: 13.5px;
 }
 .evidence {
   margin: 0;
-  font-size: 0.8rem;
-  color: #6b7280;
+  font-size: 12px;
+  color: var(--text-3);
 }
 .meta {
   margin: 0;
-  font-size: 0.8rem;
-  color: #6b7280;
-}
-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.85em;
+  font-size: 12px;
+  color: var(--text-3);
 }
 </style>

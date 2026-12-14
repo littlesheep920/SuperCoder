@@ -106,6 +106,12 @@ class IndexDocument:
     manifest_snapshot_hash: str = ""
     chunks: tuple[Chunk, ...] = ()
     updated_at_epoch: float = 0.0
+    workflow_template_ids: tuple[str, ...] = ()
+    workflow_stage_ids: tuple[str, ...] = ()
+    stage_labels: tuple[str, ...] = ()
+    verification_passed: bool = False
+    verification_score: int | None = None
+    reuse_count: int = 0
 
     @property
     def index_key(self) -> str:

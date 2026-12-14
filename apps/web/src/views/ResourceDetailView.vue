@@ -14,6 +14,7 @@ import { api } from "../api/client";
 import type { ResourceDetail } from "../api/types";
 import { useCapabilities } from "../composables/useCapabilities";
 import VersionLifecyclePanel from "../components/VersionLifecyclePanel.vue";
+import VerificationPanel from "../components/VerificationPanel.vue";
 import VersionEditor from "../components/VersionEditor.vue";
 import VersionExport from "../components/VersionExport.vue";
 import StatusBadge from "../components/StatusBadge.vue";
@@ -213,9 +214,11 @@ watch(() => props.id, load);
       -->
       <template v-if="summary?.status === 'published'">
         <VersionExport :version="activeVersion" />
+        <VerificationPanel :version="activeVersion" @changed="load" />
         <VersionLifecyclePanel :version="activeVersion" @changed="load" />
       </template>
       <template v-else>
+        <VerificationPanel :version="activeVersion" @changed="load" />
         <VersionLifecyclePanel :version="activeVersion" @changed="load" />
         <VersionExport :version="activeVersion" />
       </template>

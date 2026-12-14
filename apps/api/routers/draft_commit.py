@@ -104,6 +104,8 @@ def commit_draft(
         reason=body.reason,
         correlation_id=context.correlation_id,
         request_id=context.request_id,
+        body=body.body,
+        eval_cases=body.eval_cases,
     )
 
     return DraftCommitResponse(

@@ -106,6 +106,8 @@ class DraftCommitService:
         reason: str,
         correlation_id: str,
         request_id: str | None = None,
+        body: str | None = None,
+        eval_cases: list[dict[str, Any]] | None = None,
     ) -> DraftCommitResult:
         if not isinstance(manifest, Mapping):
             raise ValidationError(message="manifest must be an object")
@@ -144,13 +146,24 @@ class DraftCommitService:
             )
             written.append("resource.yaml")
 
-            body = _placeholder_body(kind, str(final_manifest.get("name") or slug))
-            self._git.write_resource_file(kind, slug, entrypoint, body)
+            entrypoint_body = (
+                body
+                if (isinstance(body, str) and body.strip())
+                else _placeholder_body(kind, str(final_manifest.get("name") or slug))
+            )
+            self._git.write_resource_file(kind, slug, entrypoint, entrypoint_body)
             written.append(entrypoint)
+
+            artifacts = [artifact_reference_for(entrypoint, entrypoint_body)]
+            if eval_cases:
+                cases_payload = json.dumps({"cases": eval_cases}, indent=2, ensure_ascii=False) + "\n"
+                self._git.write_resource_file(kind, slug, "eval_cases.json", cases_payload)
+                written.append("eval_cases.json")
+                artifacts.append(artifact_reference_for("eval_cases.json", cases_payload))
 
             request = CreateResourceRequest(
                 manifest=final_manifest,
-                artifacts=[artifact_reference_for(entrypoint, body)],
+                artifacts=artifacts,
                 reason=reason,
             )
             resource, version = self._commands.create_resource(

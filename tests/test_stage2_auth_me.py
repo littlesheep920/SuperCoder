@@ -59,7 +59,7 @@ class IdentityPayloadTests(unittest.TestCase):
     def test_response_carries_identity_and_capabilities(self) -> None:
         client = _client()
         # Any known token works; availability of a role is verified separately.
-        token = _token("owner")
+        token = _token("engineer")
 
         response = client.get(
             "/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
@@ -78,7 +78,7 @@ class IdentityPayloadTests(unittest.TestCase):
             self.assertIn(field, body)
 
     def test_read_capabilities_are_always_present(self) -> None:
-        token = _token("owner")
+        token = _token("engineer")
 
         body = _client().get(
             "/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
@@ -92,7 +92,7 @@ class IdentityPayloadTests(unittest.TestCase):
             self.assertIn(capability.value, body["capabilities"])
 
     def test_capabilities_are_sorted_and_unique(self) -> None:
-        token = _token("owner")
+        token = _token("engineer")
 
         caps = _client().get(
             "/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
@@ -108,7 +108,7 @@ class IdentityPayloadTests(unittest.TestCase):
 
         settings = get_settings()
         auth = DevTokenAuth(settings.dev_auth_tokens_file)
-        token = _token("owner")
+        token = _token("engineer")
         expected = sorted(
             capability.value for capability in capabilities_for(auth.resolve(token))
         )
@@ -122,7 +122,7 @@ class IdentityPayloadTests(unittest.TestCase):
     def test_response_does_not_leak_the_token(self) -> None:
         """The identity payload must never echo the credential back."""
 
-        token = _token("owner")
+        token = _token("engineer")
 
         text = _client().get(
             "/v1/auth/me", headers={"Authorization": f"Bearer {token}"}

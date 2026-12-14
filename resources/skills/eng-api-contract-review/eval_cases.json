@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {
+      "id": "payment-refund-api",
+      "name": "退款接口契约评审",
+      "input": "POST /api/orders/{order_id}/refund，请求体 {\"amount\": 100, \"reason\": \"不想要了\"}，返回 200 {\"ok\": true}。服务端只校验了用户已登录，直接把订单状态改成 refunded 并退钱。",
+      "assertions": {
+        "min_length": 200,
+        "must_contain": ["P0", "幂等", "越权"]
+      },
+      "expected_criteria": "必须指出 P0 级别的越权风险（未校验订单归属）、缺少幂等键导致重复退款、缺少并发乐观锁/状态机防重入、以及金额/错误码校验缺失，并给出具体修订方案。"
+    }
+  ]
+}

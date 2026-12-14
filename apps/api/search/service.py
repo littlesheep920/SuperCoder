@@ -17,6 +17,7 @@ and makes no provider call (acceptance B5).
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Iterable, Sequence
@@ -76,6 +77,11 @@ class SearchFilters:
     tags: frozenset[str] = frozenset()
     categories: frozenset[str] = frozenset()
     required_permissions: frozenset[str] = frozenset()
+    workflow_template_id: str | None = None
+    workflow_stage_id: str | None = None
+    strict_stage: bool = False
+    verified_only: bool = False
+    stage_boost: bool = False
 
     def matches(self, document: IndexDocument) -> bool:
         """Return True when *document* satisfies every supplied filter."""
@@ -96,6 +102,17 @@ class SearchFilters:
             self.required_permissions <= set(document.permission_names)
         ):
             return False
+        if self.verified_only and not document.verification_passed:
+            return False
+        if self.strict_stage:
+            if self.workflow_stage_id and self.workflow_stage_id not in document.workflow_stage_ids:
+                return False
+            if (
+                not self.workflow_stage_id
+                and self.workflow_template_id
+                and self.workflow_template_id not in document.workflow_template_ids
+            ):
+                return False
         return True
 
 
@@ -178,7 +195,7 @@ class SearchService:
         candidates = [document for document in base if active_filters.matches(document)]
         by_key = {document.index_key: document for document in candidates}
 
-        if not candidates or not query.strip():
+        if not candidates or (not query.strip() and not active_filters.stage_boost):
             return SearchOutcome(
                 results=(),
                 took_ms=int((time.perf_counter() - started) * 1000),
@@ -301,28 +318,92 @@ class SearchService:
                 key=lambda document: (document.name.casefold(), document.resource_public_id),
             )
 
-        results = [
-            SearchCandidateResult(
-                document=document,
-                score=round(
+        # Stage-priority + verification quality + cross-project reuse boosting.
+        # Only activates when explicitly requested via ``filters.stage_boost=True``
+        # so default search baseline scores remain bit-for-bit unchanged.
+        boost_map: dict[str, dict[str, float]] = {}
+        final_scores: dict[str, float] = {}
+        if active_filters.stage_boost and sort is SearchSort.RELEVANCE:
+            seen_keys = {doc.index_key for doc in ordered_documents}
+            for doc in candidates:
+                if doc.index_key in seen_keys:
+                    continue
+                if (
+                    (active_filters.workflow_stage_id and active_filters.workflow_stage_id in doc.workflow_stage_ids)
+                    or (active_filters.workflow_template_id and active_filters.workflow_template_id in doc.workflow_template_ids)
+                ):
+                    ordered_documents.append(doc)
+                    seen_keys.add(doc.index_key)
+
+            raw_bases = [
+                rerank_scores.get(doc.index_key, fused_scores.get(doc.index_key, 0.0))
+                for doc in ordered_documents
+            ]
+            max_base = max((abs(v) for v in raw_bases), default=1.0) or 1.0
+
+            for doc in ordered_documents:
+                raw_base = rerank_scores.get(doc.index_key, fused_scores.get(doc.index_key, 0.0))
+                norm_rel = max(0.0, raw_base / max_base) if raw_base > 0 else 0.0
+                s_boost = 0.0
+                if active_filters.workflow_stage_id and active_filters.workflow_stage_id in doc.workflow_stage_ids:
+                    s_boost = 0.35
+                elif active_filters.workflow_template_id and active_filters.workflow_template_id in doc.workflow_template_ids:
+                    s_boost = 0.15
+                q_boost = (
+                    round(0.15 * (doc.verification_score / 100.0), 6)
+                    if (doc.verification_passed and doc.verification_score is not None)
+                    else 0.0
+                )
+                r_boost = (
+                    round(0.10 * min(1.0, math.log1p(doc.reuse_count) / math.log1p(10)), 6)
+                    if doc.reuse_count > 0
+                    else 0.0
+                )
+                total = round(norm_rel + s_boost + q_boost + r_boost, 6)
+                final_scores[doc.index_key] = total
+                boost_map[doc.index_key] = {
+                    "relevance_norm": round(norm_rel, 6),
+                    "stage_boost": s_boost,
+                    "quality_boost": q_boost,
+                    "reuse_boost": r_boost,
+                }
+
+            ordered_documents = sorted(
+                ordered_documents,
+                key=lambda doc: (-final_scores.get(doc.index_key, 0.0), doc.resource_public_id),
+            )
+
+        results = []
+        for document in ordered_documents[:limit]:
+            components = _components(
+                document,
+                keyword_ranked,
+                fused_scores.get(document.index_key),
+                rrf_scores.get(document.index_key),
+                semantic_scores.get(document.index_key),
+                rerank_scores.get(document.index_key),
+            )
+            if document.index_key in boost_map:
+                components.update(boost_map[document.index_key])
+            score_value = (
+                final_scores[document.index_key]
+                if document.index_key in final_scores
+                else round(
                     rerank_scores.get(
                         document.index_key,
                         fused_scores.get(document.index_key, 0.0),
                     ),
                     6,
-                ),
-                score_components=_components(
-                    document,
-                    keyword_ranked,
-                    fused_scores.get(document.index_key),
-                    rrf_scores.get(document.index_key),
-                    semantic_scores.get(document.index_key),
-                    rerank_scores.get(document.index_key),
-                ),
-                matched_fields=matched_by_key.get(document.index_key, ()),
+                )
             )
-            for document in ordered_documents[:limit]
-        ]
+            results.append(
+                SearchCandidateResult(
+                    document=document,
+                    score=score_value,
+                    score_components=components,
+                    matched_fields=matched_by_key.get(document.index_key, ()),
+                )
+            )
 
         return SearchOutcome(
             results=tuple(results),

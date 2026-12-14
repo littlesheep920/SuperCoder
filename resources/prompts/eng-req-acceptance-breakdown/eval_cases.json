@@ -1,0 +1,16 @@
+{
+  "cases": [
+    {
+      "id": "login-rate-limit",
+      "name": "登录限流需求拆解",
+      "input": {
+        "requirement": "用户登录接口在 5 分钟内连续输错密码 5 次后，锁定账号 15 分钟，期间禁止登录并提示剩余解锁时间。"
+      },
+      "assertions": {
+        "min_length": 180,
+        "must_contain": ["Given", "边界", "异常", "信息缺口"]
+      },
+      "expected_criteria": "必须输出 Given/When/Then 正常场景、第 5 次与 15 分钟边界、并发/错误重试异常路径，以及未明确的业务缺口（如按 IP 还是按账号、成功后是否清零计数）。"
+    }
+  ]
+}

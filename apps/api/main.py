@@ -24,7 +24,9 @@ from .routers import (
     registration,
     resources,
     search,
+    stage_workflows,
     system,
+    verification,
     versions,
 )
 
@@ -77,6 +79,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app.include_router(registration.router, prefix=prefix)
     app.include_router(draft_commit.router, prefix=prefix)
     app.include_router(export.router, prefix=prefix)
+    app.include_router(verification.router, prefix=prefix)
+    app.include_router(stage_workflows.router, prefix=prefix)
     app.include_router(workflows.router, prefix=prefix)
     return app
 

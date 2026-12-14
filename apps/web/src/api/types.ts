@@ -218,6 +218,7 @@ export type Capability =
   | "resource:create"
   | "resource:edit"
   | "resource:delete"
+  | "resource:admin"
   | "search:use"
   | "audit:read"
   | "lifecycle:submit"
@@ -225,6 +226,7 @@ export type Capability =
   | "lifecycle:publish"
   | "lifecycle:reverse_deprecation"
   | "lifecycle:review"
+  | "workflow:manage"
   | "job:cancel"
   | "job:retry";
 
@@ -473,4 +475,134 @@ export interface WorkflowRunReview {
   usage_rows: number;
   notes: string[];
   review_digest: string;
+}
+
+export interface VerificationCaseResult {
+  case_id: string;
+  name: string;
+  passed: boolean;
+  input_preview: string;
+  actual_output: string;
+  assertion_failures?: string[];
+  latency_ms?: number;
+  error?: string;
+  judge?: {
+    overall_score: number;
+    dimensions: Record<string, number>;
+    rationale: string;
+    improvements: string[];
+  };
+}
+
+export interface VerificationRun {
+  verification_id: string;
+  version_id: string;
+  artifact_hash: string;
+  verifier_mode: string;
+  status: "passed" | "failed" | "error";
+  overall_score: number | null;
+  dimension_scores: Record<string, number>;
+  case_results: VerificationCaseResult[];
+  model_used: string | null;
+  summary: string;
+  triggered_by: string;
+  started_at: string;
+  finished_at: string | null;
+  version_status?: string;
+  row_version?: number;
+}
+
+export interface WorkflowTemplateStage {
+  stage_id: string;
+  template_id: string;
+  stage_key: string;
+  title: string;
+  description: string;
+  ordinal: number;
+  resource_count?: number;
+  resources?: StageDepositedResource[];
+}
+
+export interface WorkflowTemplateItem {
+  template_id: string;
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+  is_public: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  stages: WorkflowTemplateStage[];
+}
+
+export interface StageDepositedResource {
+  binding_id: string;
+  template_id: string;
+  stage_id: string;
+  resource_id: string;
+  resource_version_id: string;
+  source_project_id: string | null;
+  source_project_name: string | null;
+  note: string;
+  bound_by: string;
+  bound_at: string;
+  kind: string;
+  slug: string;
+  name: string;
+  description: string;
+  version: string;
+  status: string;
+  artifact_hash: string;
+  verification_passed: boolean;
+  verification_score: number | null;
+  reuse_count: number;
+}
+
+export interface StageReuseEvent {
+  reuse_id: string;
+  project_id: string;
+  stage_id: string;
+  resource_id: string;
+  resource_version_id: string;
+  actor_id: string;
+  feedback: "adopted" | "helpful" | "needs_work";
+  comment: string;
+  created_at: string;
+}
+
+export interface ProjectInstanceItem {
+  project_id: string;
+  template_id: string;
+  template_name: string;
+  name: string;
+  description: string;
+  current_stage_id: string | null;
+  status: "active" | "completed" | "archived";
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  template?: WorkflowTemplateItem | null;
+  reuses?: StageReuseEvent[];
+}
+
+export interface StageSearchHit {
+  rank: number;
+  score: number;
+  score_components: Record<string, number>;
+  stage_matched: boolean;
+  stage_labels: string[];
+  verification_passed: boolean;
+  verification_score: number | null;
+  reuse_count: number;
+  resource_id: string;
+  version_id: string;
+  kind: string;
+  slug: string;
+  name: string;
+  version: string;
+  status: string;
+  description: string;
+  artifact_hash: string;
+  highlights: string[];
 }
