@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Protocol, Sequence
+
+
+def _iso_utc(value: datetime) -> str:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc).isoformat()
+    return value.astimezone(timezone.utc).isoformat()
 
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -74,8 +80,8 @@ class WorkflowTemplateRecord:
             "category": self.category,
             "is_public": self.is_public,
             "created_by": self.created_by,
-            "created_at": self.created_at.isoformat(),
-            "updated_at": self.updated_at.isoformat(),
+            "created_at": _iso_utc(self.created_at),
+            "updated_at": _iso_utc(self.updated_at),
             "stages": [s.to_dict() for s in self.stages],
         }
 
@@ -103,8 +109,8 @@ class ProjectInstanceRecord:
             "current_stage_id": self.current_stage_id,
             "status": self.status,
             "created_by": self.created_by,
-            "created_at": self.created_at.isoformat(),
-            "updated_at": self.updated_at.isoformat(),
+            "created_at": _iso_utc(self.created_at),
+            "updated_at": _iso_utc(self.updated_at),
         }
 
 
@@ -132,7 +138,7 @@ class StageResourceBindingRecord:
             "source_project_name": self.source_project_name,
             "note": self.note,
             "bound_by": self.bound_by,
-            "bound_at": self.bound_at.isoformat(),
+            "bound_at": _iso_utc(self.bound_at),
         }
 
 
@@ -158,7 +164,7 @@ class StageReuseEventRecord:
             "actor_id": self.actor_id,
             "feedback": self.feedback,
             "comment": self.comment,
-            "created_at": self.created_at.isoformat(),
+            "created_at": _iso_utc(self.created_at),
         }
 
 

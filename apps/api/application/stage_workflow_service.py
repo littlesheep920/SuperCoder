@@ -21,7 +21,25 @@ from ..repositories.sql_stage_workflows import (
 from ..repositories.sql_verification import VerificationRepository
 from .helpers import AuditWriter, Clock, now_utc
 
-__all__ = ["StageWorkflowService"]
+__all__ = [
+    "BUILTIN_FIXED_CATEGORY",
+    "STANDARD_RD_FLOW_SLUG",
+    "StageWorkflowService",
+]
+
+BUILTIN_FIXED_CATEGORY = "builtin_fixed"
+STANDARD_RD_FLOW_SLUG = "builtin-standard-rd-flow"
+STANDARD_RD_FLOW_NAME = "标准研发流程"
+STANDARD_RD_FLOW_DESCRIPTION = (
+    "系统内置固定四阶段研发流程：需求分析 → 系统设计 → 开发实现 → 集成测试。"
+    "直接新建项目无需选择模板，各阶段添加的好用资源会在所有标准研发项目之间自动共享。"
+)
+STANDARD_RD_FLOW_STAGES: tuple[tuple[str, str, str], ...] = (
+    ("requirements", "需求分析", "梳理业务背景、拆分用户需求、功能范围与验收标准"),
+    ("system-design", "系统设计", "架构方案、数据建模、接口契约与技术设计评审"),
+    ("implementation", "开发实现", "代码实现、工程规范自检、静态检查与单元测试"),
+    ("integration-testing", "集成测试", "联调验证、回归测试、上线前检查与发布交付"),
+)
 
 _SLUG_CLEAN_RE = re.compile(r"[^a-z0-9]+")
 
@@ -50,7 +68,47 @@ class StageWorkflowService:
 
     # -------------------------------------------------------------- templates
 
-    def list_templates(self) -> list[dict[str, Any]]:
+    def ensure_standard_rd_flow(self) -> WorkflowTemplateRecord:
+        """Ensure the fixed 4-stage standard R&D workflow exists (idempotent)."""
+
+        existing = self._repo.get_template_by_slug(STANDARD_RD_FLOW_SLUG)
+        if existing is not None:
+            return existing
+        now = self._clock()
+        template_id = new_ulid()
+        stage_records = tuple(
+            WorkflowStageRecord(
+                public_id=new_ulid(),
+                template_id=template_id,
+                stage_key=stage_key,
+                title=title,
+                description=description,
+                ordinal=idx,
+            )
+            for idx, (stage_key, title, description) in enumerate(STANDARD_RD_FLOW_STAGES, start=1)
+        )
+        record = WorkflowTemplateRecord(
+            public_id=template_id,
+            slug=STANDARD_RD_FLOW_SLUG,
+            name=STANDARD_RD_FLOW_NAME,
+            description=STANDARD_RD_FLOW_DESCRIPTION,
+            category=BUILTIN_FIXED_CATEGORY,
+            is_public=True,
+            created_by="system",
+            created_at=now,
+            updated_at=now,
+            stages=stage_records,
+        )
+        return self._repo.create_template(record, stage_records)
+
+    def list_templates(
+        self,
+        *,
+        include_builtin: bool = False,
+        category: str | None = None,
+    ) -> list[dict[str, Any]]:
+        if include_builtin or category == BUILTIN_FIXED_CATEGORY:
+            self.ensure_standard_rd_flow()
         templates = self._repo.list_templates()
         signals = self._repo.signals_by_resource()
         stage_counts: dict[str, int] = {}
@@ -59,6 +117,11 @@ class StageWorkflowService:
                 stage_counts[sid] = stage_counts.get(sid, 0) + 1
         out: list[dict[str, Any]] = []
         for tpl in templates:
+            if category is not None:
+                if tpl.category != category:
+                    continue
+            elif not include_builtin and tpl.category == BUILTIN_FIXED_CATEGORY:
+                continue
             item = tpl.to_dict()
             for st in item["stages"]:
                 st["resource_count"] = stage_counts.get(st["stage_id"], 0)
@@ -103,12 +166,15 @@ class StageWorkflowService:
             resolved_slug = f"{resolved_slug}-{template_id[:6].lower()}"
 
         stage_records = self._build_stage_records(template_id, stages)
+        cleaned_category = (category or "engineering").strip() or "engineering"
+        if cleaned_category == BUILTIN_FIXED_CATEGORY:
+            cleaned_category = "engineering"
         record = WorkflowTemplateRecord(
             public_id=template_id,
             slug=resolved_slug,
             name=cleaned_name,
             description=(description or "").strip() or cleaned_name,
-            category=(category or "engineering").strip(),
+            category=cleaned_category,
             is_public=bool(is_public),
             created_by=auth.actor.subject_id,
             created_at=now,
@@ -143,6 +209,8 @@ class StageWorkflowService:
         existing = self._repo.get_template(template_id)
         if existing is None:
             raise NotFoundError("workflow template not found")
+        if existing.category == BUILTIN_FIXED_CATEGORY:
+            raise PermissionDeniedError(message="built-in standard workflow cannot be modified")
         if not is_admin(auth) and existing.created_by != auth.actor.subject_id:
             raise PermissionDeniedError(message="only the template creator or an admin may edit this template")
         if not stages:
@@ -180,6 +248,8 @@ class StageWorkflowService:
         existing = self._repo.get_template(template_id)
         if existing is None:
             raise NotFoundError("workflow template not found")
+        if existing.category == BUILTIN_FIXED_CATEGORY:
+            raise PermissionDeniedError(message="built-in standard workflow cannot be deleted")
         if not is_admin(auth) and existing.created_by != auth.actor.subject_id:
             raise PermissionDeniedError(message="only the template creator or an admin may delete this template")
         self._repo.delete_template(template_id)
@@ -195,8 +265,25 @@ class StageWorkflowService:
 
     # --------------------------------------------------------------- projects
 
-    def list_projects(self, *, template_id: str | None = None) -> list[dict[str, Any]]:
+    def list_projects(
+        self,
+        *,
+        template_id: str | None = None,
+        scope: str | None = None,
+    ) -> list[dict[str, Any]]:
+        if scope == "builtin":
+            builtin = self.ensure_standard_rd_flow()
+            projects = self._repo.list_projects(template_id=builtin.public_id)
+            return [p.to_dict() for p in projects]
+
         projects = self._repo.list_projects(template_id=template_id)
+        if scope == "custom":
+            builtin_ids = {
+                tpl.public_id
+                for tpl in self._repo.list_templates()
+                if tpl.category == BUILTIN_FIXED_CATEGORY
+            }
+            projects = [p for p in projects if p.template_id not in builtin_ids]
         return [p.to_dict() for p in projects]
 
     def get_project(self, project_id: str) -> dict[str, Any]:

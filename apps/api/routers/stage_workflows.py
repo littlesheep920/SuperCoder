@@ -73,10 +73,17 @@ def _service(container: Container):
 
 @router.get("/workflow-templates")
 def list_workflow_templates(
+    include_builtin: bool = Query(default=False),
+    category: str | None = Query(default=None),
     container: Container = Depends(get_container),
     auth: AuthContext = Depends(get_auth),
 ):
-    return {"items": _service(container).list_templates()}
+    return {
+        "items": _service(container).list_templates(
+            include_builtin=include_builtin,
+            category=category,
+        )
+    }
 
 
 @router.post("/workflow-templates", status_code=201)
@@ -201,10 +208,16 @@ def unbind_stage_resource(
 @router.get("/projects")
 def list_projects(
     template_id: str | None = Query(default=None),
+    scope: str | None = Query(default=None, pattern="^(all|custom|builtin)$"),
     container: Container = Depends(get_container),
     auth: AuthContext = Depends(get_auth),
 ):
-    return {"items": _service(container).list_projects(template_id=template_id)}
+    return {
+        "items": _service(container).list_projects(
+            template_id=template_id,
+            scope=scope,
+        )
+    }
 
 
 @router.post("/projects", status_code=201)

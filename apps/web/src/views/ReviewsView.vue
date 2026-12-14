@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { api } from "../api/client";
 import type { ResourceReview, ResourceVersion } from "../api/types";
 import { useCapabilities } from "../composables/useCapabilities";
+import { formatDateTime } from "../utils/time";
 
 const props = defineProps<{ id: string }>();
 const reviews = ref<ResourceReview[]>([]);
@@ -112,7 +113,7 @@ onMounted(load);
           <td>{{ r.review_type }}</td>
           <td><span class="badge" :class="r.decision === 'approve' ? 'published' : 'draft'">{{ r.decision }}</span></td>
           <td>{{ r.rationale }}</td>
-          <td>{{ new Date(r.decided_at).toLocaleString() }}</td>
+          <td>{{ formatDateTime(r.decided_at) }}</td>
         </tr>
       </tbody>
     </table>

@@ -53,8 +53,8 @@ async function runVerification() {
     const res = await api.verifyVersion(props.version.version_id, { auto_transition: true });
     notice.value =
       res.status === "passed"
-        ? `自动化实测通过（${res.overall_score ?? 0}/100），版本已推进至 ${res.version_status}，可直接确认发布。`
-        : `实测未达标（${res.overall_score ?? 0}/100）：${res.summary}`;
+        ? `自动测试通过（${res.overall_score ?? 0}/100），版本已进入 ${res.version_status}，可直接发布。`
+        : `测试未通过（${res.overall_score ?? 0}/100）：${res.summary}`;
     await load();
     emit("changed");
   } catch (e) {
@@ -71,9 +71,9 @@ watch(() => props.version?.version_id, () => void load(), { immediate: true });
   <div v-if="version" class="card">
     <div class="row" style="justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
       <div>
-        <h3 style="margin: 0">自动化实测门禁</h3>
+        <h3 style="margin: 0">自动测试</h3>
         <p class="muted small" style="margin: 4px 0 0">
-          Tool 走隔离沙箱运行；Prompt / Skill / Agent 调用真实模型跑样例并由裁判模型按 4 维度打分（≥75 分达标）。
+          代码工具在隔离沙箱运行；Prompt / Skill / Agent 调用大模型跑样例并按 4 维度打分（≥75 分通过）。
         </p>
       </div>
       <button
@@ -82,19 +82,19 @@ watch(() => props.version?.version_id, () => void load(), { immediate: true });
         :disabled="running"
         @click="runVerification"
       >
-        {{ running ? "正在运行实测..." : "立即运行自动化实测" }}
+        {{ running ? "测试运行中..." : "运行测试" }}
       </button>
     </div>
 
     <p v-if="error" class="error" style="margin-top: 8px">{{ error }}</p>
     <p v-if="notice" class="notice" style="margin-top: 8px">{{ notice }}</p>
 
-    <p v-if="loading" class="muted small" style="margin-top: 10px">加载实测记录中...</p>
+    <p v-if="loading" class="muted small" style="margin-top: 10px">加载测试记录中...</p>
 
     <div v-else-if="latest" style="margin-top: 12px">
       <div class="row" style="gap: 10px; align-items: center; flex-wrap: wrap">
         <span :class="['pill', latest.status === 'passed' ? 'ok' : 'fail']">
-          {{ latest.status === "passed" ? "实测通过" : "实测未通过" }}
+          {{ latest.status === "passed" ? "测试通过" : "未通过" }}
         </span>
         <strong>综合分：{{ latest.overall_score ?? "—" }} / 100</strong>
         <span class="muted small">模式：{{ latest.verifier_mode }}</span>
@@ -136,7 +136,7 @@ watch(() => props.version?.version_id, () => void load(), { immediate: true });
     </div>
 
     <p v-else class="muted small" style="margin-top: 10px">
-      当前版本尚未运行过自动化实测。点击右上角按钮执行实测门禁。
+      当前版本尚未运行过测试，点击右上角「运行测试」即可验证可用性。
     </p>
   </div>
 </template>

@@ -9,7 +9,7 @@ from ..dependencies import Container, get_auth, get_container, get_context
 from ..domain.errors import NotFoundError
 from ..domain.models import LifecycleState, ResourceKind
 from ..middleware.concurrency import make_etag, validate_idempotency_key
-from ..presenters import to_resource_summary, to_version_detail, to_version_summary
+from ..presenters import ensure_utc, to_resource_summary, to_version_detail, to_version_summary
 from ..repositories.contracts import ResourceQuery, ResourceWithVersion, SortDirection, ResourceSort
 from ..schemas.resources import (
     CreateResourceRequest,
@@ -86,8 +86,8 @@ def create_resource(
         owner_team=resource.owner_team,
         created_by=resource.created_by,
         selected_version=to_version_summary(version),
-        created_at=resource.created_at,
-        updated_at=resource.updated_at,
+        created_at=ensure_utc(resource.created_at),
+        updated_at=ensure_utc(resource.updated_at),
         row_version=resource.row_version,
         version=to_version_detail(version),
         versions=[to_version_summary(version)],
@@ -120,8 +120,8 @@ def get_resource(
         owner_team=resource.owner_team,
         created_by=resource.created_by,
         selected_version=to_version_summary(selected),
-        created_at=resource.created_at,
-        updated_at=resource.updated_at,
+        created_at=ensure_utc(resource.created_at),
+        updated_at=ensure_utc(resource.updated_at),
         row_version=resource.row_version,
         version=to_version_detail(selected),
         versions=[to_version_summary(v) for v in versions.items] if include_versions else [],

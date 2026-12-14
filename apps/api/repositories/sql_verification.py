@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Protocol
+
+
+def _iso_utc(value: datetime) -> str:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc).isoformat()
+    return value.astimezone(timezone.utc).isoformat()
 
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -50,8 +56,8 @@ class VerificationRunRecord:
             "model_used": self.model_used,
             "summary": self.summary,
             "triggered_by": self.triggered_by,
-            "started_at": self.started_at.isoformat(),
-            "finished_at": self.finished_at.isoformat() if self.finished_at else None,
+            "started_at": _iso_utc(self.started_at),
+            "finished_at": _iso_utc(self.finished_at) if self.finished_at else None,
         }
 
 

@@ -15,7 +15,15 @@ Two status codes carry meaning worth stating:
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, Header, Response
+
+
+def _iso_utc(value: datetime) -> str:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc).isoformat()
+    return value.astimezone(timezone.utc).isoformat()
 from pydantic import BaseModel, Field
 
 from ..application.workflow_runs import (
@@ -77,8 +85,8 @@ def _definition_payload(record) -> dict:
         "graph_hash": record.graph_hash,
         "is_deterministic": record.is_deterministic,
         "compiler_version": record.compiler_version,
-        "created_at": record.created_at.isoformat(),
-        "updated_at": record.updated_at.isoformat(),
+        "created_at": _iso_utc(record.created_at),
+        "updated_at": _iso_utc(record.updated_at),
         "row_version": record.row_version,
     }
 
@@ -97,8 +105,8 @@ def _run_payload(record) -> dict:
         "input": record.input,
         "input_hash": record.input_hash,
         "timeout_seconds": record.timeout_seconds,
-        "created_at": record.created_at.isoformat(),
-        "updated_at": record.updated_at.isoformat(),
+        "created_at": _iso_utc(record.created_at),
+        "updated_at": _iso_utc(record.updated_at),
         "row_version": record.row_version,
     }
     for name in (
@@ -113,7 +121,7 @@ def _run_payload(record) -> dict:
         "error_summary",
     ):
         value = getattr(record, name)
-        payload[name] = value.isoformat() if hasattr(value, "isoformat") else value
+        payload[name] = _iso_utc(value) if isinstance(value, datetime) else (value.isoformat() if hasattr(value, "isoformat") else value)
     return payload
 
 

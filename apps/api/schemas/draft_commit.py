@@ -11,7 +11,17 @@ __all__ = [
     "DraftCommitResponse",
     "DraftPreviewRequest",
     "DraftPreviewResponse",
+    "ExtraFileInput",
 ]
+
+
+class ExtraFileInput(BaseModel):
+    """One additional text file uploaded alongside the resource entrypoint."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1, max_length=240)
+    content: str = Field(max_length=200_000)
 
 
 class DraftPreviewRequest(BaseModel):
@@ -57,6 +67,7 @@ class DraftCommitRequest(BaseModel):
     confirmed: bool = False
     body: str | None = Field(default=None, max_length=200_000)
     eval_cases: list[dict[str, Any]] | None = None
+    extra_files: list[ExtraFileInput] | None = Field(default=None, max_length=20)
 
 
 class DraftCommitResponse(BaseModel):

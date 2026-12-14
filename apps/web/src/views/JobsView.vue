@@ -17,6 +17,7 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api } from "../api/client";
 import type { Job, JobEvent } from "../api/types";
 import { useCapabilities } from "../composables/useCapabilities";
+import { formatDateTime } from "../utils/time";
 
 const jobs = ref<Job[]>([]);
 const loading = ref(false);
@@ -222,7 +223,7 @@ onUnmounted(stopStream);
             <td>{{ event.sequence_no }}</td>
             <td class="mono">{{ event.event_type }}</td>
             <td>{{ event.from_status ?? "—" }} → {{ event.to_status ?? "—" }}</td>
-            <td>{{ new Date(event.occurred_at).toLocaleString() }}</td>
+            <td>{{ formatDateTime(event.occurred_at) }}</td>
           </tr>
         </tbody>
       </table>

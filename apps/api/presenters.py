@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from .application.diffs import DiffResult
 from .domain.models import VersionIdentifier
 from .repositories.contracts import (
@@ -25,6 +27,7 @@ from .schemas.resources import (
 )
 
 __all__ = [
+    "ensure_utc",
     "to_audit",
     "to_diff",
     "to_job",
@@ -36,6 +39,22 @@ __all__ = [
 ]
 
 
+def ensure_utc(value: datetime | None) -> datetime | None:
+    """Attach UTC tzinfo to naive datetimes loaded from MySQL DATETIME columns."""
+
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _req_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def to_version_summary(version: VersionRecord) -> ResourceVersionSummary:
     return ResourceVersionSummary(
         version_id=version.public_id,
@@ -45,8 +64,8 @@ def to_version_summary(version: VersionRecord) -> ResourceVersionSummary:
         status=version.status.value,
         artifact_hash=version.artifact_hash,
         manifest_snapshot_hash=version.manifest_snapshot_hash,
-        status_changed_at=version.status_changed_at,
-        created_at=version.created_at,
+        status_changed_at=_req_utc(version.status_changed_at),
+        created_at=_req_utc(version.created_at),
         row_version=version.row_version,
     )
 
@@ -60,8 +79,8 @@ def to_resource_summary(item: ResourceWithVersion) -> ResourceSummary:
         owner_team=resource.owner_team,
         created_by=resource.created_by,
         selected_version=to_version_summary(item.version),
-        created_at=resource.created_at,
-        updated_at=resource.updated_at,
+        created_at=_req_utc(resource.created_at),
+        updated_at=_req_utc(resource.updated_at),
         row_version=resource.row_version,
     )
 
@@ -75,8 +94,8 @@ def to_version_detail(version: VersionRecord, *, runtimes=None, dependencies=Non
         status=version.status.value,
         artifact_hash=version.artifact_hash,
         manifest_snapshot_hash=version.manifest_snapshot_hash,
-        status_changed_at=version.status_changed_at,
-        created_at=version.created_at,
+        status_changed_at=_req_utc(version.status_changed_at),
+        created_at=_req_utc(version.created_at),
         row_version=version.row_version,
         schema_version=version.schema_version,
         description=version.description,
@@ -108,15 +127,15 @@ def to_version_detail(version: VersionRecord, *, runtimes=None, dependencies=Non
         ],
         status_changed_by=version.status_changed_by,
         status_reason=version.status_reason,
-        validated_at=version.validated_at,
-        approved_at=version.approved_at,
-        published_at=version.published_at,
-        deprecated_at=version.deprecated_at,
-        retire_after=version.retire_after,
-        retired_at=version.retired_at,
+        validated_at=ensure_utc(version.validated_at),
+        approved_at=ensure_utc(version.approved_at),
+        published_at=ensure_utc(version.published_at),
+        deprecated_at=ensure_utc(version.deprecated_at),
+        retire_after=ensure_utc(version.retire_after),
+        retired_at=ensure_utc(version.retired_at),
         replacement_version_id=version.replacement_version_public_id,
         created_by=version.created_by,
-        updated_at=version.updated_at,
+        updated_at=_req_utc(version.updated_at),
     )
 
 
@@ -136,10 +155,10 @@ def to_review(review: ReviewRecord) -> ResourceReview:
         dependency_summary=dict(review.dependency_summary),
         evaluation_refs=list(review.evaluation_refs),
         rationale=review.rationale,
-        invalidated_at=review.invalidated_at,
+        invalidated_at=ensure_utc(review.invalidated_at),
         invalidation_reason=review.invalidation_reason,
-        decided_at=review.decided_at,
-        created_at=review.created_at,
+        decided_at=_req_utc(review.decided_at),
+        created_at=_req_utc(review.created_at),
     )
 
 
@@ -161,16 +180,16 @@ def to_job(job: JobRecord) -> Job:
         result=job.result if isinstance(job.result, dict) else None,
         result_hash=job.result_hash,
         worker_id=job.worker_id,
-        available_at=job.available_at,
-        leased_until=job.leased_until,
-        heartbeat_at=job.heartbeat_at,
-        cancel_requested_at=job.cancel_requested_at,
-        started_at=job.started_at,
-        finished_at=job.finished_at,
+        available_at=_req_utc(job.available_at),
+        leased_until=ensure_utc(job.leased_until),
+        heartbeat_at=ensure_utc(job.heartbeat_at),
+        cancel_requested_at=ensure_utc(job.cancel_requested_at),
+        started_at=ensure_utc(job.started_at),
+        finished_at=ensure_utc(job.finished_at),
         error_code=job.error_code,
         error_summary=job.error_summary,
-        created_at=job.created_at or job.available_at,
-        updated_at=job.updated_at or job.available_at,
+        created_at=_req_utc(job.created_at or job.available_at),
+        updated_at=_req_utc(job.updated_at or job.available_at),
         row_version=job.row_version,
     )
 
@@ -185,14 +204,14 @@ def to_job_event(event: JobEventRecord) -> JobEvent:
         actor_type=event.actor_type.value,
         actor_id=event.actor_id,
         payload=dict(event.payload),
-        occurred_at=event.occurred_at,
+        occurred_at=_req_utc(event.occurred_at),
     )
 
 
 def to_audit(event: AuditEventRecord) -> AuditRecord:
     return AuditRecord(
         audit_id=event.public_id,
-        occurred_at=event.occurred_at,
+        occurred_at=_req_utc(event.occurred_at),
         actor_type=event.actor_type.value,
         actor_id=event.actor_id,
         action=event.action,
@@ -211,7 +230,7 @@ def to_audit(event: AuditEventRecord) -> AuditRecord:
         metadata=dict(event.metadata),
         event_hash=event.event_hash,
         previous_event_hash=event.previous_event_hash,
-        created_at=event.occurred_at,
+        created_at=_req_utc(event.occurred_at),
     )
 
 

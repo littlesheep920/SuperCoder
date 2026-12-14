@@ -321,11 +321,20 @@ export interface DraftPreviewResponse {
   will_write: boolean;
 }
 
+/** One extra text file uploaded alongside the resource entrypoint. */
+export interface ExtraFileInput {
+  path: string;
+  content: string;
+}
+
 /** Request body for POST /v1/registration/commit. */
 export interface DraftCommitRequest {
   manifest: Record<string, unknown>;
   reason: string;
   confirmed: boolean;
+  body?: string;
+  eval_cases?: Array<Record<string, unknown>>;
+  extra_files?: ExtraFileInput[];
 }
 
 /** Response of POST /v1/registration/commit. The only call that writes. */

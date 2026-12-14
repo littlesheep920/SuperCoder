@@ -52,7 +52,7 @@ async function loadAll() {
   try {
     const [tplRes, projRes, resRes] = await Promise.all([
       api.listWorkflowTemplates(),
-      api.listProjects(),
+      api.listProjects({ scope: "custom" }),
       api.listResources({ status: "published", limit: "100" }),
     ]);
     templates.value = tplRes.items;
@@ -169,17 +169,27 @@ async function runStageSearch() {
   }
 }
 
-async function reuseResource(resourceId: string, versionId: string, name: string) {
+async function exportAndUseResource(resourceId: string, versionId: string, name: string) {
   if (!selectedProject.value || !currentStage.value) return;
   error.value = "";
   notice.value = "";
   try {
+    let exportedFile = "";
+    try {
+      const dl = await api.exportVersion(versionId, "claude-code");
+      api.saveDownload(dl);
+      exportedFile = dl.filename;
+    } catch {
+      // Some resource kinds may not have a zip export target; still record usage cleanly.
+    }
     const ev = await api.recordStageReuse(
       selectedProject.value.project_id,
       currentStage.value.stage_id,
       { resource_id: resourceId, version_id: versionId, feedback: "adopted" },
     );
-    notice.value = `已在「${currentStage.value.title}」阶段采纳复用「${name}」（累计复用 ${ev.resource_reuse_count} 次）。`;
+    notice.value = exportedFile
+      ? `已导出「${name}」（${exportedFile}），并记录在「${currentStage.value.title}」阶段使用（累计已用 ${ev.resource_reuse_count} 次）。`
+      : `已记录在「${currentStage.value.title}」阶段使用「${name}」（累计已用 ${ev.resource_reuse_count} 次）。`;
     await openProject(selectedProject.value.project_id);
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -196,7 +206,7 @@ async function depositToStage() {
       source_project_id: selectedProject.value.project_id,
       note: depositNote.value.trim(),
     });
-    notice.value = `已从「${selectedProject.value.name}」将资源沉淀到模板阶段「${currentStage.value.title}」，后续同类项目到达本阶段即可搜到复用！`;
+    notice.value = `已将资源添加到模板的「${currentStage.value.title}」阶段，后续同类项目到达本阶段即可直接搜到使用。`;
     depositResourceId.value = "";
     depositNote.value = "";
     await loadCurrentStageResources();
@@ -217,9 +227,9 @@ onMounted(() => void loadAll());
   <div>
     <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px">
       <div>
-        <h2 style="margin: 0">项目推进与阶段复用工作台</h2>
+        <h2 style="margin: 0">项目管理</h2>
         <p class="muted small" style="margin: 4px 0 0">
-          套用工作流模板推进具体工程项目：在任意阶段一键检索并复用前人沉淀的优质资产，或把本阶段新造的资源经实测后沉淀回模板。
+          管理基于自定义「工作流模板」创建的项目；在每个阶段查找、导出或添加好用资源（固定四阶段项目请在左侧「标准研发流程」中管理）。
         </p>
       </div>
       <button v-if="can('workflow:manage')" class="primary" @click="showCreate = !showCreate">
@@ -298,11 +308,11 @@ onMounted(() => void loadAll());
         </div>
 
         <div v-if="currentStage" class="grid-2" style="margin-top: 12px">
-          <!-- Left pane: Search & reuse resources for current stage -->
+          <!-- Left pane: Search & export resources for current stage -->
           <div class="card">
-            <h3 style="margin: 0 0 4px">检索并复用本阶段资源</h3>
+            <h3 style="margin: 0 0 4px">查找本阶段资源</h3>
             <p class="muted small" style="margin: 0 0 10px">
-              当前阶段：<strong>{{ currentStage.title }}</strong>（优先命中并加权同阶段沉淀 + 高实测分 + 高复用资源）
+              当前阶段：<strong>{{ currentStage.title }}</strong>（优先推荐本阶段已验证、高评分、常用的资源）
             </p>
             <div class="row" style="gap: 6px; margin-bottom: 8px">
               <input
@@ -312,16 +322,16 @@ onMounted(() => void loadAll());
                 @keyup.enter="runStageSearch"
               />
               <button class="primary" :disabled="searching" @click="runStageSearch">
-                {{ searching ? "检索中..." : "检索" }}
+                {{ searching ? "搜索中..." : "搜索" }}
               </button>
             </div>
             <div class="row small muted" style="gap: 12px; margin-bottom: 10px">
-              <label><input type="checkbox" v-model="strictStage" @change="runStageSearch" /> 仅看本阶段已沉淀</label>
-              <label><input type="checkbox" v-model="verifiedOnly" @change="runStageSearch" /> 仅看已过自动化实测</label>
+              <label><input type="checkbox" v-model="strictStage" @change="runStageSearch" /> 只看本阶段</label>
+              <label><input type="checkbox" v-model="verifiedOnly" @change="runStageSearch" /> 只看已通过评测</label>
             </div>
 
             <div v-if="searchHits.length === 0" class="muted small">
-              当前条件下暂无命中资源。可取消勾选“仅看本阶段”扩大到全库语义检索。
+              当前条件下暂无匹配资源。可取消勾选「只看本阶段」在全库中搜索。
             </div>
             <div v-for="hit in searchHits" :key="hit.version_id" class="hit-card">
               <div class="hit-top-row">
@@ -335,30 +345,30 @@ onMounted(() => void loadAll());
                 <button
                   v-if="can('workflow:manage')"
                   class="primary small-btn"
-                  @click="reuseResource(hit.resource_id, hit.version_id, hit.name)"
+                  @click="exportAndUseResource(hit.resource_id, hit.version_id, hit.name)"
                 >
-                  一键复用
+                  导出
                 </button>
               </div>
               <div class="row" style="gap: 6px; margin-top: 6px; flex-wrap: wrap">
-                <span v-if="hit.stage_matched" class="stage-pill">同阶段沉淀</span>
-                <span v-if="hit.verification_passed" class="score-pill">实测 {{ hit.verification_score }} 分</span>
-                <span v-if="hit.reuse_count > 0" class="reuse-pill">已复用 {{ hit.reuse_count }} 次</span>
-                <span class="muted small">综合分 {{ hit.score.toFixed(3) }}</span>
+                <span v-if="hit.stage_matched" class="stage-pill">本阶段</span>
+                <span v-if="hit.verification_passed" class="score-pill">评测 {{ hit.verification_score }} 分</span>
+                <span v-if="hit.reuse_count > 0" class="reuse-pill">已用 {{ hit.reuse_count }} 次</span>
+                <span class="muted small">相关度 {{ hit.score.toFixed(3) }}</span>
               </div>
               <p class="small" style="margin: 6px 0 0">{{ hit.description }}</p>
             </div>
           </div>
 
-          <!-- Right pane: Deposit new proven resource from this project into current stage -->
+          <!-- Right pane: Add proven resource from this project into current stage -->
           <div class="card">
-            <h3 style="margin: 0 0 4px">沉淀本阶段好用资源</h3>
+            <h3 style="margin: 0 0 4px">添加资源到本阶段</h3>
             <p class="muted small" style="margin: 0 0 10px">
-              把在「{{ selectedProject.name }}」的「{{ currentStage.title }}」阶段验证好用的资产沉淀回模板，下个同类项目直接复用。
+              把在「{{ selectedProject.name }}」的「{{ currentStage.title }}」阶段验证好用的资源添加到模板，方便下个同类项目使用。
             </p>
 
             <div class="deposit-box">
-              <label>选择已通过实测发布的资源</label>
+              <label>选择已发布资源</label>
               <select v-model="depositResourceId" style="width: 100%; margin-top: 4px">
                 <option value="">请选择已发布资源...</option>
                 <option v-for="r in publishedResources" :key="r.resource_id" :value="r.resource_id">
@@ -367,7 +377,7 @@ onMounted(() => void loadAll());
               </select>
               <input
                 v-model="depositNote"
-                placeholder="写一句复用心得（例如：怎么用效果最好、注意什么边界）"
+                placeholder="写一句使用说明或注意事项（可选）"
                 style="width: 100%; margin-top: 6px"
               />
               <div class="row" style="gap: 8px; margin-top: 8px">
@@ -377,22 +387,22 @@ onMounted(() => void loadAll());
                   :disabled="!depositResourceId"
                   @click="depositToStage"
                 >
-                  沉淀挂载到本阶段
+                  添加到本阶段
                 </button>
-                <button @click="goCreateNewAsset">还没有？去上传新资源并跑实测 →</button>
+                <button @click="goCreateNewAsset">去上传新资源 →</button>
               </div>
             </div>
 
             <div style="margin-top: 14px">
-              <h4 style="margin: 0 0 6px">本阶段已沉淀资产池（{{ stagePool.length }}）</h4>
-              <p v-if="stagePool.length === 0" class="muted small">当前阶段还没有已沉淀资源。</p>
+              <h4 style="margin: 0 0 6px">本阶段已关联资源（{{ stagePool.length }}）</h4>
+              <p v-if="stagePool.length === 0" class="muted small">当前阶段还没有关联任何资源。</p>
               <div v-for="item in stagePool" :key="item.binding_id" class="pool-row">
                 <div>
                   <span class="kind-pill">{{ item.kind }}</span>
                   <router-link :to="`/resources/${item.resource_id}`" class="link">{{ item.name }}</router-link>
                   <span v-if="item.source_project_name" class="muted small"> · 来自 {{ item.source_project_name }}</span>
                 </div>
-                <span class="reuse-pill">复用 {{ item.reuse_count }} 次</span>
+                <span class="reuse-pill">已用 {{ item.reuse_count }} 次</span>
               </div>
             </div>
           </div>

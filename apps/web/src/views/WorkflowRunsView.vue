@@ -12,6 +12,7 @@
 import { onMounted, ref } from "vue";
 import { api } from "../api/client";
 import type { WorkflowDefinition, WorkflowRunReview, WorkflowRunSummary } from "../api/types";
+import { formatDateTime } from "../utils/time";
 
 const definitions = ref<WorkflowDefinition[]>([]);
 const runs = ref<WorkflowRunSummary[]>([]);
@@ -154,7 +155,7 @@ onMounted(load);
           <td class="mono muted" :title="run.resolution_snapshot_hash">
             {{ shortHash(run.resolution_snapshot_hash) }}
           </td>
-          <td class="faint">{{ new Date(run.created_at).toLocaleString() }}</td>
+          <td class="faint">{{ formatDateTime(run.created_at) }}</td>
           <td><button class="link" @click="openRun(run)">复盘</button></td>
         </tr>
       </tbody>

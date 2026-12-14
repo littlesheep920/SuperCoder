@@ -13,18 +13,28 @@
  */
 
 import { computed, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import { api } from "../api/client";
 import type {
   DraftCommitResponse,
   DraftPreviewResponse,
+  ExtraFileInput,
   ManifestDraftResponse,
 } from "../api/types";
 import { useCapabilities } from "../composables/useCapabilities";
 
+const router = useRouter();
 const { can } = useCapabilities();
 
 const description = ref("");
 const kindHint = ref("");
+const bodyContent = ref("");
+const bodySourceName = ref("");
+const extraFiles = ref<ExtraFileInput[]>([]);
+const importedEvalCases = ref<Array<Record<string, unknown>>>([]);
+const dragOver = ref(false);
+const fileNotice = ref("");
+
 const loading = ref(false);
 const error = ref<string | null>(null);
 const draft = ref<ManifestDraftResponse | null>(null);
@@ -33,7 +43,7 @@ const preview = ref<DraftPreviewResponse | null>(null);
 const previewLoading = ref(false);
 /** Explicit human confirmation. The commit button stays disabled until checked. */
 const confirmed = ref(false);
-const commitReason = ref("");
+const commitReason = ref("AI 辅助上传新资源");
 const committing = ref(false);
 const committed = ref<DraftCommitResponse | null>(null);
 const commitError = ref<string | null>(null);
@@ -147,15 +157,119 @@ watch(
   },
 );
 
+const canGenerate = computed(
+  () => allowed.value && !loading.value && (Boolean(description.value.trim()) || Boolean(bodyContent.value.trim())),
+);
+
+function inferKindFromName(filename: string): string {
+  const lower = filename.toLowerCase();
+  if (lower === "skill.md") return "skill";
+  if (lower === "prompt.md") return "prompt";
+  if (lower === "agent.md") return "agent";
+  if (lower === "mcp.md") return "mcp";
+  if (lower === "workflow.md") return "workflow";
+  if (lower.endsWith(".py")) return "tool";
+  return "";
+}
+
+async function handleFiles(fileList: FileList | null): Promise<void> {
+  if (!fileList || fileList.length === 0) return;
+  const files = Array.from(fileList);
+  let loadedCount = 0;
+  fileNotice.value = "";
+  error.value = null;
+
+  for (const file of files) {
+    if (file.size > 200_000) {
+      error.value = `文件 ${file.name} 超过 200KB 文本上限，请精简后再上传。`;
+      continue;
+    }
+    const text = await file.text();
+    const rawRelPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+    const parts = rawRelPath.replace(/\\/g, "/").split("/").filter(Boolean);
+    const cleanPath = parts.length > 1 ? parts.slice(1).join("/") : parts[0] || file.name;
+    const baseName = cleanPath.split("/").pop() || file.name;
+
+    if (baseName.toLowerCase() === "resource.yaml" || baseName.toLowerCase() === "resource.yml") {
+      continue;
+    }
+    if (baseName.toLowerCase() === "eval_cases.json") {
+      try {
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.cases) ? parsed.cases : [];
+        if (list.length > 0) {
+          importedEvalCases.value = list;
+          loadedCount += 1;
+          continue;
+        }
+      } catch {
+        // treat as extra file
+      }
+    }
+
+    if (!bodyContent.value.trim() || files.length === 1) {
+      bodyContent.value = text;
+      bodySourceName.value = file.name;
+      if (!kindHint.value) {
+        const guessed = inferKindFromName(baseName);
+        if (guessed) kindHint.value = guessed;
+      }
+      loadedCount += 1;
+    } else {
+      const idx = extraFiles.value.findIndex((f) => f.path === cleanPath);
+      if (idx >= 0) {
+        extraFiles.value[idx].content = text;
+      } else {
+        extraFiles.value.push({ path: cleanPath, content: text });
+      }
+      loadedCount += 1;
+    }
+  }
+  if (loadedCount > 0) {
+    fileNotice.value = `已加载 ${loadedCount} 个文件，AI 将直接读取文件内容来生成规范清单，提交时也会一并上传真实文件。`;
+  }
+}
+
+function onFileChange(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  void handleFiles(input.files);
+  input.value = "";
+}
+
+function onDrop(event: DragEvent): void {
+  dragOver.value = false;
+  void handleFiles(event.dataTransfer?.files ?? null);
+}
+
+function removeExtraFile(index: number): void {
+  extraFiles.value.splice(index, 1);
+}
+
+function composeDraftDescription(): string {
+  const note = description.value.trim();
+  const body = bodyContent.value.trim();
+  if (!body) return note.slice(0, 3900);
+  const parts: string[] = [];
+  if (note) parts.push(`补充说明：${note}`);
+  if (bodySourceName.value) parts.push(`上传文件名：${bodySourceName.value}`);
+  if (extraFiles.value.length) {
+    parts.push(`附带文件：${extraFiles.value.map((f) => f.path).join(", ")}`);
+  }
+  const header = parts.join("\n");
+  const budget = Math.max(400, 3850 - header.length);
+  const excerpt = body.length > budget ? `${body.slice(0, budget)}\n...(已截断，提交时将写入完整原文)` : body;
+  return `${header ? `${header}\n\n` : ""}文件内容如下，请据此提取完整的资源清单：\n${excerpt}`.slice(0, 3950);
+}
+
 async function submit(): Promise<void> {
-  if (!description.value.trim() || loading.value) return;
+  if (!canGenerate.value) return;
   loading.value = true;
   error.value = null;
   draft.value = null;
   commitError.value = null;
   try {
     draft.value = await api.draftManifest({
-      description: description.value.trim(),
+      description: composeDraftDescription(),
       kind_hint: kindHint.value,
     });
   } catch (cause) {
@@ -171,16 +285,28 @@ async function commit(): Promise<void> {
   committing.value = true;
   commitError.value = null;
   try {
-    // Send exactly what is in the editor: the reviewer approves these bytes.
+    const cleanedExtras = extraFiles.value
+      .filter((f) => f.path.trim())
+      .map((f) => ({ path: f.path.trim(), content: f.content }));
+    // Send exactly what is in the editor + uploaded real file content.
     committed.value = await api.commitDraft({
       manifest,
       reason: commitReason.value.trim(),
       confirmed: true,
+      body: bodyContent.value.trim() ? bodyContent.value : undefined,
+      eval_cases: importedEvalCases.value.length ? importedEvalCases.value : undefined,
+      extra_files: cleanedExtras.length ? cleanedExtras : undefined,
     });
   } catch (cause) {
     commitError.value = describeCommitFailure(cause);
   } finally {
     committing.value = false;
+  }
+}
+
+function openCommittedDetail(): void {
+  if (committed.value) {
+    void router.push(`/resources/${committed.value.resource_id}`);
   }
 }
 
@@ -211,13 +337,18 @@ function describeCommitFailure(cause: unknown): string {
 function reset(): void {
   description.value = "";
   kindHint.value = "";
+  bodyContent.value = "";
+  bodySourceName.value = "";
+  extraFiles.value = [];
+  importedEvalCases.value = [];
+  fileNotice.value = "";
   draft.value = null;
   manifestText.value = "";
   manifestParseError.value = null;
   preview.value = null;
   committed.value = null;
   confirmed.value = false;
-  commitReason.value = "";
+  commitReason.value = "AI 辅助上传新资源";
   error.value = null;
   commitError.value = null;
 }
@@ -225,36 +356,75 @@ function reset(): void {
 
 <template>
   <section class="draft">
-    <header>
-      <h2>登记草稿</h2>
-      <p class="hint">
-        用自然语言描述你想登记的能力，系统生成一份符合资源协议的清单草稿。
-        <strong>这一步不会创建任何资源</strong>，需要人工确认后另行提交。
-      </p>
+    <header class="page-head">
+      <div>
+        <h2>AI 上传</h2>
+        <p class="hint">
+          上传你的本地文件（Prompt / Skill / Python 工具 / MCP 说明），或用大白话描述需求，AI 会自动帮你提取规范清单；核对确认后连同真实文件一起保存为草稿。
+        </p>
+      </div>
+      <router-link to="/register" class="switch-link">
+        想直接填表上传？切换到手动上传 →
+      </router-link>
     </header>
 
     <div v-if="!allowed" class="notice readonly">
-      当前身份没有创建资源的权限，无法生成登记草稿。界面按只读渲染，服务端仍会拒绝越权请求。
+      当前身份没有上传资源的权限，无法使用 AI 上传。界面按只读渲染，服务端仍会拒绝越权请求。
     </div>
 
     <form class="ask" @submit.prevent="submit">
-      <label for="description">能力描述</label>
+      <label>上传本地文件（可选，推荐直接拖入你的 Skill / Prompt / 工具脚本）</label>
+      <div
+        class="dropzone"
+        :class="{ over: dragOver }"
+        @dragover.prevent="dragOver = true"
+        @dragleave.prevent="dragOver = false"
+        @drop.prevent="onDrop"
+      >
+        <div class="dropzone-main">
+          <strong>拖拽文件到这里，或点击选择本地文件</strong>
+          <span class="note" style="margin: 0">
+            AI 会直接读取文件内容生成清单，确认提交时也会把这些真实文件一并入库（不再生成占位符）。
+          </span>
+        </div>
+        <label class="file-btn">
+          选择文件
+          <input type="file" multiple :disabled="!allowed || loading" @change="onFileChange" />
+        </label>
+      </div>
+
+      <p v-if="fileNotice" class="notice ok">{{ fileNotice }}</p>
+
+      <div v-if="bodyContent || extraFiles.length" class="attached-summary">
+        <span v-if="bodyContent" class="file-pill">
+          主文件：{{ bodySourceName || "已填正文" }}（{{ bodyContent.length }} 字）
+        </span>
+        <span v-for="(f, idx) in extraFiles" :key="idx" class="file-pill">
+          附件：{{ f.path }}
+          <button type="button" class="pill-x" @click="removeExtraFile(idx)">×</button>
+        </span>
+        <span v-if="importedEvalCases.length" class="file-pill">
+          测试样例：{{ importedEvalCases.length }} 条
+        </span>
+      </div>
+
+      <label for="description">补充说明（若已上传文件可留空，或补充适用阶段/背景）</label>
       <textarea
         id="description"
         v-model="description"
-        rows="4"
-        placeholder="例如：我们做了个内部小工具，检查提交的 SQL 里有没有缺 WHERE 条件的全表更新，输入 SQL 文本，输出问题列表和行号，希望能在 Claude Code 里用。"
+        rows="3"
+        placeholder="例如：这是我们后端接口评审用的 Skill，重点检查 REST 规范和向后兼容性，希望在 Claude Code 和 Cursor 里用。"
         :disabled="!allowed || loading"
       />
-      <label for="kind">资源类型（可选，留空由系统判断）</label>
+      <label for="kind">资源类型（可选，留空由 AI 判断）</label>
       <select id="kind" v-model="kindHint" :disabled="!allowed || loading">
         <option v-for="kind in kinds" :key="kind" :value="kind">
-          {{ kind === "" ? "由系统判断" : kind }}
+          {{ kind === "" ? "由 AI 自动判断" : kind }}
         </option>
       </select>
       <div class="actions">
-        <button type="submit" :disabled="!allowed || loading || !description.trim()">
-          {{ loading ? "生成中…" : "生成草稿" }}
+        <button type="submit" :disabled="!canGenerate">
+          {{ loading ? "AI 解析生成中…" : "AI 生成清单草稿" }}
         </button>
         <button type="button" class="ghost" :disabled="loading" @click="reset">清空</button>
       </div>
@@ -346,21 +516,47 @@ function reset(): void {
 
       <!-- Commit: the only action that writes. -->
       <div v-if="draft.manifest" class="commit-block">
-        <h3>确认并提交</h3>
+        <h3>确认并上传</h3>
 
         <div v-if="committed" class="notice created">
-          已创建资源 <code>{{ committed.resource_id }}</code>（版本 v{{ committed.version }}，
+          已上传资源 <code>{{ committed.resource_id }}</code>（版本 v{{ committed.version }}，
           状态 <code>{{ committed.created_status }}</code>）。<br />
           {{ committed.next_step }}
+          <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap">
+            <button type="button" class="primary" @click="openCommittedDetail">
+              前往资源详情运行自动测试 →
+            </button>
+            <button type="button" @click="reset">继续上传下一个</button>
+          </div>
         </div>
 
         <template v-else>
           <p class="note">
-            提交会把草稿写入 Git 并登记为一个<strong>草稿版本</strong>。内容正文是占位符，需要人工补充后才可发布。
-            这一步不会发布、不会审批。
+            提交会把清单与下方文件内容写入仓库并保存为<strong>草稿版本</strong>，之后可在资源详情页点击「运行测试」并发布。
           </p>
 
-          <label for="reason">登记原因</label>
+          <label for="body-editor">
+            资源正文内容（{{ bodyContent.trim() ? "将写入真实文件" : "当前为空，建议选择本地文件或直接粘贴内容，否则将写入占位符" }}）
+          </label>
+          <textarea
+            id="body-editor"
+            v-model="bodyContent"
+            class="manifest-editor"
+            rows="8"
+            placeholder="可直接粘贴 Prompt / Skill / 工具脚本正文，或点下方按钮选择文件…"
+            :disabled="committing"
+          />
+          <div style="margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+            <label class="file-btn" style="margin: 0; font-size: 12px; padding: 4px 10px">
+              + 选择/追加本地文件
+              <input type="file" multiple :disabled="committing" @change="onFileChange" />
+            </label>
+            <span v-if="extraFiles.length" class="note" style="margin: 0">
+              已附带 {{ extraFiles.length }} 个额外文件：{{ extraFiles.map((f) => f.path).join("、") }}
+            </span>
+          </div>
+
+          <label for="reason">上传备注</label>
           <input
             id="reason"
             v-model="commitReason"
@@ -371,15 +567,15 @@ function reset(): void {
 
           <label class="confirm">
             <input v-model="confirmed" type="checkbox" :disabled="committing" />
-            我已核对上面的清单与差异，确认提交
+            我已核对上面的清单、文件内容与差异，确认上传
           </label>
 
           <p v-if="commitBlockers.length" class="note blockers">
             还不能提交：{{ commitBlockers.join("；") }}
           </p>
 
-          <button type="button" :disabled="!canCommit || committing" @click="commit">
-            {{ committing ? "提交中…" : "确认并提交" }}
+          <button type="button" class="primary" :disabled="!canCommit || committing" @click="commit">
+            {{ committing ? "上传中…" : "确认并上传" }}
           </button>
         </template>
 
@@ -397,6 +593,95 @@ function reset(): void {
   flex-direction: column;
   gap: 16px;
   max-width: 960px;
+}
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.page-head h2 {
+  margin: 0;
+}
+.switch-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+}
+.switch-link:hover {
+  text-decoration: underline;
+}
+.dropzone {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.dropzone.over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.dropzone-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 240px;
+}
+.file-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent);
+  background: var(--surface-1);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  margin: 0;
+}
+.file-btn input[type="file"] {
+  display: none;
+}
+.attached-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+.file-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+.pill-x {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 0 2px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.notice.ok {
+  background: var(--ok-soft);
+  border: 1px solid rgba(46, 125, 86, 0.3);
+  color: var(--ok);
 }
 .hint {
   color: var(--text-2);

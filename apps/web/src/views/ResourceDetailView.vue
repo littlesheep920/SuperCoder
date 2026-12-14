@@ -13,6 +13,7 @@ import { useRoute, useRouter } from "vue-router";
 import { api } from "../api/client";
 import type { ResourceDetail } from "../api/types";
 import { useCapabilities } from "../composables/useCapabilities";
+import { formatDateTime } from "../utils/time";
 import VersionLifecyclePanel from "../components/VersionLifecyclePanel.vue";
 import VerificationPanel from "../components/VerificationPanel.vue";
 import VersionEditor from "../components/VersionEditor.vue";
@@ -187,7 +188,7 @@ watch(() => props.id, load);
                 <span v-if="summary?.version_id === v.version_id" class="muted small"> · 最新</span>
               </td>
               <td><StatusBadge :status="v.status" small /></td>
-              <td>{{ new Date(v.status_changed_at).toLocaleString() }}</td>
+              <td>{{ formatDateTime(v.status_changed_at) }}</td>
               <td>
                 <span v-if="activeVersion?.version_id === v.version_id" class="muted small">
                   当前操作目标

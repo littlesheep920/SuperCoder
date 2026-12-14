@@ -152,7 +152,7 @@ async function bindResource() {
       resource_id: bindResourceId.value,
       note: bindNote.value.trim(),
     });
-    notice.value = "已将已发布资源沉淀挂载到当前阶段。";
+    notice.value = "已将资源添加到当前阶段。";
     bindResourceId.value = "";
     bindNote.value = "";
     await selectStage(selectedStageId.value);
@@ -184,16 +184,16 @@ onMounted(() => void loadAll());
   <div>
     <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px">
       <div>
-        <h2 style="margin: 0">工作流模板与阶段资产池</h2>
+        <h2 style="margin: 0">工作流模板</h2>
         <p class="muted small" style="margin: 4px 0 0">
-          自由定义研发工作流的各个标准阶段；项目推进过程中沉淀的好用资源会自动汇聚到对应阶段，供后续同类项目复用。
+          自由定义研发流程的各个阶段；项目推进时添加的好用资源会关联到对应阶段，方便同类项目直接查找使用。
         </p>
       </div>
       <div class="row" style="gap: 8px">
         <button v-if="can('workflow:manage')" class="primary" @click="showCreator = !showCreator">
-          {{ showCreator ? "取消新建" : "+ 自建工作流模板" }}
+          {{ showCreator ? "取消新建" : "+ 新建模板" }}
         </button>
-        <button v-if="selected" @click="startProjectWithTemplate">用当前模板启动新项目 →</button>
+        <button v-if="selected" @click="startProjectWithTemplate">用此模板建项目 →</button>
       </div>
     </div>
 
@@ -282,9 +282,9 @@ onMounted(() => void loadAll());
           <h4 style="margin: 0 0 4px">阶段 {{ currentStage.ordinal }}：{{ currentStage.title }}</h4>
           <p class="muted small" style="margin: 0 0 12px">{{ currentStage.description || "暂无阶段说明" }}</p>
 
-          <!-- Deposited resources -->
+          <!-- Associated resources -->
           <div v-if="stageResources.length === 0" class="muted small" style="padding: 12px 0">
-            该阶段尚未沉淀资源。可以在项目推进中沉淀，或直接从下方选择已通过实测发布的资源挂载到此阶段。
+            该阶段尚未关联资源。可以在项目管理中添加，或直接从下方选择已发布资源添加进来。
           </div>
           <div v-for="res in stageResources" :key="res.binding_id" class="res-card">
             <div class="row" style="justify-content: space-between; align-items: flex-start; gap: 8px">
@@ -296,8 +296,8 @@ onMounted(() => void loadAll());
                 <span class="muted small"> v{{ res.version }}</span>
               </div>
               <div class="row" style="gap: 6px; align-items: center">
-                <span v-if="res.verification_passed" class="score-pill">实测 {{ res.verification_score }} 分</span>
-                <span class="reuse-pill">已复用 {{ res.reuse_count }} 次</span>
+                <span v-if="res.verification_passed" class="score-pill">评测 {{ res.verification_score }} 分</span>
+                <span class="reuse-pill">已用 {{ res.reuse_count }} 次</span>
                 <button v-if="can('workflow:manage')" class="small-btn" @click="unbindResource(res.resource_id)">
                   移出
                 </button>
@@ -305,24 +305,24 @@ onMounted(() => void loadAll());
             </div>
             <p class="small" style="margin: 6px 0">{{ res.description }}</p>
             <p class="muted small" style="margin: 0">
-              <span v-if="res.source_project_name">沉淀自项目：<strong>{{ res.source_project_name }}</strong> · </span>
-              <span v-if="res.note">备注：{{ res.note }} · </span>
-              挂载人：{{ res.bound_by }}
+              <span v-if="res.source_project_name">来自项目：<strong>{{ res.source_project_name }}</strong> · </span>
+              <span v-if="res.note">说明：{{ res.note }} · </span>
+              添加人：{{ res.bound_by }}
             </p>
           </div>
 
           <!-- Quick bind form -->
           <div v-if="can('workflow:manage')" class="bind-box">
-            <h4 style="margin: 0 0 8px">将已发布资源挂载到本阶段</h4>
+            <h4 style="margin: 0 0 8px">添加资源到本阶段</h4>
             <div class="row" style="gap: 8px; flex-wrap: wrap">
               <select v-model="bindResourceId" style="flex: 2; min-width: 220px">
-                <option value="">选择已发布（published）资源...</option>
+                <option value="">选择已发布资源...</option>
                 <option v-for="r in publishedResources" :key="r.resource_id" :value="r.resource_id">
                   [{{ r.kind }}] {{ r.selected_version?.name ?? r.slug }} ({{ r.slug }})
                 </option>
               </select>
               <input v-model="bindNote" placeholder="适用场景说明（可选）" style="flex: 2; min-width: 180px" />
-              <button class="primary" :disabled="!bindResourceId" @click="bindResource">挂载到此阶段</button>
+              <button class="primary" :disabled="!bindResourceId" @click="bindResource">添加</button>
             </div>
           </div>
         </div>

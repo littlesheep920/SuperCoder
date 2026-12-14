@@ -444,8 +444,13 @@ export const api = {
 
   // ------------------------------------------------ stage workflow templates & projects
 
-  listWorkflowTemplates: () =>
-    request<{ items: WorkflowTemplateItem[] }>("/workflow-templates"),
+  listWorkflowTemplates: (opts?: { includeBuiltin?: boolean; category?: string }) => {
+    const params = new URLSearchParams();
+    if (opts?.includeBuiltin) params.set("include_builtin", "true");
+    if (opts?.category) params.set("category", opts.category);
+    const qs = params.toString();
+    return request<{ items: WorkflowTemplateItem[] }>(`/workflow-templates${qs ? `?${qs}` : ""}`);
+  },
 
   getWorkflowTemplate: (templateId: string) =>
     request<WorkflowTemplateItem>(`/workflow-templates/${templateId}`),
@@ -500,10 +505,17 @@ export const api = {
       method: "DELETE",
     }),
 
-  listProjects: (templateId?: string) =>
-    request<{ items: ProjectInstanceItem[] }>(
-      `/projects${templateId ? `?template_id=${encodeURIComponent(templateId)}` : ""}`,
-    ),
+  listProjects: (opts?: string | { templateId?: string; scope?: "all" | "custom" | "builtin" }) => {
+    const params = new URLSearchParams();
+    if (typeof opts === "string" && opts) {
+      params.set("template_id", opts);
+    } else if (opts && typeof opts === "object") {
+      if (opts.templateId) params.set("template_id", opts.templateId);
+      if (opts.scope) params.set("scope", opts.scope);
+    }
+    const qs = params.toString();
+    return request<{ items: ProjectInstanceItem[] }>(`/projects${qs ? `?${qs}` : ""}`);
+  },
 
   getProject: (projectId: string) => request<ProjectInstanceItem>(`/projects/${projectId}`),
 

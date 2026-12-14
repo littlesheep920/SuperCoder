@@ -60,6 +60,31 @@ class DraftCommitResult:
     kind: str
 
 
+def _media_type_for(path: str) -> str:
+    lower = path.lower()
+    if lower.endswith(".md"):
+        return "text/markdown"
+    if lower.endswith(".py"):
+        return "text/x-python"
+    if lower.endswith(".json"):
+        return "application/json"
+    if lower.endswith((".yaml", ".yml")):
+        return "application/yaml"
+    return "text/plain"
+
+
+def _normalize_extra_path(raw: str) -> str:
+    cleaned = raw.strip().replace("\\", "/")
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if not cleaned or cleaned.startswith("/") or ":" in cleaned.split("/")[0]:
+        raise ValidationError(message=f"invalid extra file path: {raw!r}")
+    parts = [part for part in cleaned.split("/") if part]
+    if not parts or any(part in {".", ".."} for part in parts):
+        raise ValidationError(message=f"extra file path cannot traverse directories: {raw!r}")
+    return "/".join(parts)
+
+
 def artifact_reference_for(path: str, content: str) -> ArtifactReference:
     """Build the artifact reference the command service verifies.
 
@@ -73,7 +98,7 @@ def artifact_reference_for(path: str, content: str) -> ArtifactReference:
         # The schema requires the algorithm prefix, not a bare hex digest.
         digest="sha256:" + hashlib.sha256(payload).hexdigest(),
         size_bytes=len(payload),
-        media_type="text/markdown",
+        media_type=_media_type_for(path),
     )
 
 
@@ -108,6 +133,7 @@ class DraftCommitService:
         request_id: str | None = None,
         body: str | None = None,
         eval_cases: list[dict[str, Any]] | None = None,
+        extra_files: list[Mapping[str, str]] | None = None,
     ) -> DraftCommitResult:
         if not isinstance(manifest, Mapping):
             raise ValidationError(message="manifest must be an object")
@@ -136,6 +162,19 @@ class DraftCommitService:
         final_manifest["status"] = "draft"
 
         entrypoint = _ENTRYPOINT_BY_KIND[kind]
+        validated_extras: list[tuple[str, str]] = []
+        seen_paths = {"resource.yaml", entrypoint}
+        if eval_cases:
+            seen_paths.add("eval_cases.json")
+        for item in extra_files or []:
+            rel_path = _normalize_extra_path(str(item.get("path", "")))
+            if rel_path in seen_paths:
+                raise ValidationError(
+                    message=f"extra file path conflicts with reserved or duplicate file: {rel_path}"
+                )
+            seen_paths.add(rel_path)
+            validated_extras.append((rel_path, str(item.get("content", ""))))
+
         written: list[str] = []
         try:
             self._git.write_resource_file(
@@ -160,6 +199,11 @@ class DraftCommitService:
                 self._git.write_resource_file(kind, slug, "eval_cases.json", cases_payload)
                 written.append("eval_cases.json")
                 artifacts.append(artifact_reference_for("eval_cases.json", cases_payload))
+
+            for rel_path, content in validated_extras:
+                self._git.write_resource_file(kind, slug, rel_path, content)
+                written.append(rel_path)
+                artifacts.append(artifact_reference_for(rel_path, content))
 
             request = CreateResourceRequest(
                 manifest=final_manifest,

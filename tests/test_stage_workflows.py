@@ -196,6 +196,58 @@ class StageWorkflowApiTests(unittest.TestCase):
         )
         self.assertEqual(resp.status_code, 403)
 
+    def test_builtin_standard_rd_flow_is_separate_and_immutable(self) -> None:
+        # Built-in fixed flow is fetched via category=builtin_fixed with 4 fixed stages
+        fixed_resp = self.client.get(
+            "/v1/workflow-templates?category=builtin_fixed",
+            headers=_ENGINEER,
+        )
+        self.assertEqual(fixed_resp.status_code, 200, fixed_resp.text)
+        fixed_items = fixed_resp.json()["items"]
+        self.assertEqual(len(fixed_items), 1)
+        fixed = fixed_items[0]
+        self.assertEqual(fixed["name"], "标准研发流程")
+        self.assertEqual(
+            [s["title"] for s in fixed["stages"]],
+            ["需求分析", "系统设计", "开发实现", "集成测试"],
+        )
+
+        # Must NOT appear in regular custom workflow templates list
+        regular = self.client.get("/v1/workflow-templates", headers=_ENGINEER).json()["items"]
+        self.assertFalse(any(t["template_id"] == fixed["template_id"] for t in regular))
+
+        # Cannot be modified or deleted even by admin/engineer
+        del_resp = self.client.delete(
+            f"/v1/workflow-templates/{fixed['template_id']}",
+            headers=_ENGINEER,
+        )
+        self.assertEqual(del_resp.status_code, 403)
+
+        # Create one project in standard flow and one in a custom template
+        custom_tpl = self.client.post(
+            "/v1/workflow-templates",
+            json={"name": "自定义模板", "stages": [{"title": "步骤一"}]},
+            headers=_ENGINEER,
+        ).json()
+        p_fixed = self.client.post(
+            "/v1/projects",
+            json={"template_id": fixed["template_id"], "name": "标准项目A", "description": ""},
+            headers=_ENGINEER,
+        )
+        self.assertEqual(p_fixed.status_code, 201, p_fixed.text)
+        p_custom = self.client.post(
+            "/v1/projects",
+            json={"template_id": custom_tpl["template_id"], "name": "自定义项目B", "description": ""},
+            headers=_ENGINEER,
+        )
+        self.assertEqual(p_custom.status_code, 201, p_custom.text)
+
+        # scope=builtin only returns standard flow projects; scope=custom only returns custom projects
+        builtin_projs = self.client.get("/v1/projects?scope=builtin", headers=_ENGINEER).json()["items"]
+        custom_projs = self.client.get("/v1/projects?scope=custom", headers=_ENGINEER).json()["items"]
+        self.assertEqual([p["name"] for p in builtin_projs], ["标准项目A"])
+        self.assertEqual([p["name"] for p in custom_projs], ["自定义项目B"])
+
 
 if __name__ == "__main__":
     unittest.main()

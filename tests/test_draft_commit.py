@@ -237,6 +237,44 @@ class EndpointGateTests(unittest.TestCase):
         after = dict(getattr(container.git, "files", {}) or {})
         self.assertEqual(before, after)
 
+    def test_commit_writes_real_body_and_extra_files(self) -> None:
+        git = FakeGit()
+        commands = FakeCommands()
+        service(git=git, commands=commands).commit(
+            actor=FakeActor(),
+            manifest=dict(VALID_MANIFEST),
+            reason="upload real skill files",
+            correlation_id="c2",
+            body="# Real Skill\nUse this checklist.",
+            eval_cases=[{"name": "basic", "input": "check api", "expected_criteria": "lists issues"}],
+            extra_files=[{"path": "references/guide.md", "content": "# Guide\nDetails"}],
+        )
+        self.assertEqual(
+            git.files[("skill", "example-committed-skill", "SKILL.md")],
+            "# Real Skill\nUse this checklist.",
+        )
+        self.assertEqual(
+            git.files[("skill", "example-committed-skill", "references/guide.md")],
+            "# Guide\nDetails",
+        )
+        self.assertIn(("skill", "example-committed-skill", "eval_cases.json"), git.files)
+        artifacts = commands.calls[0]["request"].artifacts
+        paths = [a.path for a in artifacts]
+        self.assertEqual(paths, ["SKILL.md", "eval_cases.json", "references/guide.md"])
+
+    def test_commit_rejects_traversal_and_reserved_extra_files(self) -> None:
+        for bad_path in ("../escape.txt", "resource.yaml", "SKILL.md", "/abs.txt"):
+            git = FakeGit()
+            with self.assertRaises(ValidationError):
+                service(git=git, commands=FakeCommands()).commit(
+                    actor=FakeActor(),
+                    manifest=dict(VALID_MANIFEST),
+                    reason="bad extra file",
+                    correlation_id="c3",
+                    extra_files=[{"path": bad_path, "content": "x"}],
+                )
+            self.assertEqual(git.files, {})
+
 
 # Kept separate so the parametrised assertion above stays readable.
 _ENTRYPOINTS: dict = {}

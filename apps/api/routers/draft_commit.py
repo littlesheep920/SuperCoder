@@ -98,6 +98,11 @@ def commit_draft(
             message="Committing drafts requires a writable managed Git repository."
         )
 
+    extra_files_payload = (
+        [{"path": item.path, "content": item.content} for item in body.extra_files]
+        if body.extra_files
+        else None
+    )
     result = service.commit(
         actor=auth.actor,
         manifest=body.manifest,
@@ -106,6 +111,14 @@ def commit_draft(
         request_id=context.request_id,
         body=body.body,
         eval_cases=body.eval_cases,
+        extra_files=extra_files_payload,
+    )
+
+    has_real_body = bool(isinstance(body.body, str) and body.body.strip())
+    next_step = (
+        "资源已上传并保存为草稿版本，可以前往资源详情页运行自动测试并发布。"
+        if has_real_body
+        else DraftCommitResponse.model_fields["next_step"].default
     )
 
     return DraftCommitResponse(
@@ -115,6 +128,7 @@ def commit_draft(
         artifact_hash=result.artifact_hash,
         slug=result.slug,
         kind=result.kind,
+        next_step=next_step,
     )
 
 

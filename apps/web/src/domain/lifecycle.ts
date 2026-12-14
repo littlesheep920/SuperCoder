@@ -163,7 +163,7 @@ export const EVERY_CAPABILITY: ReadonlySet<TransitionCapability> = new Set<Trans
  */
 export const CAPABILITY_OWNER: Readonly<Record<TransitionCapability, string>> = {
   "lifecycle:submit": "工程师 / 管理员",
-  "lifecycle:validate": "自动化实测门禁 / 管理员",
+  "lifecycle:validate": "自动测试 / 管理员",
   "lifecycle:review": "管理员",
   "lifecycle:publish": "工程师（本人资源）/ 管理员",
   "lifecycle:reverse_deprecation": "工程师（本人资源）/ 管理员",

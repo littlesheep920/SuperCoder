@@ -20,6 +20,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { api } from "../api/client";
 import type { AuditRecord } from "../api/types";
 import { useCapabilities } from "../composables/useCapabilities";
+import { formatDate, formatTime } from "../utils/time";
 
 const props = defineProps<{
   /** Restrict to one resource version; set when embedded in a detail page. */
@@ -78,7 +79,7 @@ const chain = computed(() => {
 const groups = computed(() => {
   const buckets: Array<{ day: string; entries: typeof entries.value }> = [];
   for (const entry of entries.value) {
-    const day = new Date(entry.occurred_at).toLocaleDateString();
+    const day = formatDate(entry.occurred_at);
     const current = buckets[buckets.length - 1];
     if (current && current.day === day) current.entries.push(entry);
     else buckets.push({ day, entries: [entry] });
@@ -207,7 +208,7 @@ watch(allowed, (nowAllowed, wasAllowed) => {
               </td>
             </tr>
             <tr v-for="entry in group.entries" :key="entry.audit_id">
-              <td class="nowrap">{{ new Date(entry.occurred_at).toLocaleTimeString() }}</td>
+              <td class="nowrap">{{ formatTime(entry.occurred_at) }}</td>
               <td>{{ entry.actor_id }}<span class="muted small"> · {{ entry.actor_type }}</span></td>
               <td>
                 <span class="mono">{{ entry.action }}</span>
