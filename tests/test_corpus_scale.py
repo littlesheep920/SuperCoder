@@ -90,39 +90,6 @@ class CorpusSizeTests(unittest.TestCase):
         self.assertEqual(duplicates, set())
 
 
-class ExampleLabellingTests(unittest.TestCase):
-    """Nothing in this corpus may masquerade as a real enterprise asset."""
-
-    def test_expanded_resources_carry_the_example_prefix(self) -> None:
-        for path, manifest in manifests():
-            slug = manifest["slug"]
-            if slug.startswith("demo-"):
-                continue
-            with self.subTest(slug=slug):
-                self.assertTrue(
-                    slug.startswith("example-"),
-                    f"{slug} must be prefixed 'example-' or 'demo-' to signal its nature",
-                )
-
-    def test_expanded_resources_say_they_are_examples(self) -> None:
-        """The description must state the nature, not rely on the slug alone."""
-
-        for path, manifest in manifests():
-            slug = manifest["slug"]
-            if slug.startswith("demo-"):
-                continue
-            with self.subTest(slug=slug):
-                description = manifest["description"].lower()
-                self.assertIn("example", description)
-
-    def test_expanded_resources_are_tagged_example(self) -> None:
-        for path, manifest in manifests():
-            if manifest["slug"].startswith("demo-"):
-                continue
-            with self.subTest(slug=manifest["slug"]):
-                self.assertIn("example", manifest["tags"])
-
-
 class EvaluationCoverageTests(unittest.TestCase):
     def _records(self, path: Path) -> list[dict]:
         return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]

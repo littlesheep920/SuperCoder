@@ -94,7 +94,10 @@ class AuditGroupingTests(unittest.TestCase):
 
     def test_entries_are_grouped_by_day(self) -> None:
         self.assertIn("const groups = computed", self.source)
-        self.assertIn("toLocaleDateString()", self.source)
+        self.assertTrue(
+            "formatDate(" in self.source or "toLocaleDateString()" in self.source,
+            "AuditLogView must group entries by local calendar date",
+        )
 
     def test_groups_preserve_incoming_order(self) -> None:
         """Records arrive newest-first; regrouping must not reorder within a day."""
