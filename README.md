@@ -33,7 +33,7 @@
   <img src="docs/images/design-review.png" width="100%" alt="标准研发流程：系统设计阶段的 Mermaid 图表与 AI 设计评审">
 </p>
 
-「标准研发流程」把项目固定为 `需求分析 → 系统设计 → 开发实现 → 集成测试` 四个阶段。每个阶段既能检索、导出团队沉淀的资源，也内置了 AI 工作台：需求阶段帮你查漏补缺、生成需求初稿；设计阶段帮你做技术选型、生成带架构图的设计文档，并按 P0/P1/P2 给出评审意见、一键修订。
+「标准研发流程」把项目固定为 `需求分析 → 系统设计 → 开发实现 → 集成测试` 四个阶段，每个阶段既能检索、导出团队沉淀的资源，也内置了专属 AI 工作台：需求阶段查漏补缺并生成需求初稿；设计阶段做关键选型、生成带 Mermaid 图表的设计文档并按 P0/P1/P2 评审与一键修订；开发阶段拆解进度对照表、按任务生成给外部编码 Agent 的执行指令并把踩坑提炼为资源草稿；测试阶段结合日志与实测数据核对漏测，生成带 Go / Conditional Go / No-Go 准出结论的验收报告并一键结项。
 
 <table>
   <tr>
@@ -64,6 +64,14 @@
 
 <details>
 <summary>更多界面截图</summary>
+
+**AI 开发协同工作台**
+
+![AI 开发协同工作台](docs/images/dev-workbench.png)
+
+**AI 测试报告工作台**
+
+![AI 测试报告工作台](docs/images/test-workbench.png)
 
 **手动上传资源**
 
@@ -133,8 +141,10 @@ draft ──运行测试──▶ validating ──通过──▶ approved ─�
 - **需求分析** — 上传 `.md / .txt / .docx` 或粘贴原始需求，AI 对照检查清单找出遗漏、指出描述含糊需要确认的地方，再结合过往定稿需求和模板生成可编辑的需求初稿。
 - **系统设计** — 自动承接上一阶段的需求定稿（也可单独导入），AI 提炼 3~6 个关键技术选型并给出方案对比；生成带 Mermaid 架构图、状态机的设计文档，页面实时渲染为图表。
 - **AI 设计评审** — 输出需求覆盖核对表与 P0/P1/P2 隐患清单，勾选意见后一键修订出新版本。
-- **侧边对话 + 版本管理** — 右侧对话框共享当前项目上下文，可直接把修改应用到文档；支持多版本切换、导出 `.md`、确认定稿。
-- **跨项目沉淀** — 定稿的需求和设计文档会按相关度自动推荐给后续相似项目，下游阶段也能直接展开查阅上游定稿。
+- **开发实现** — 基于上游需求与设计自动拆解可编辑的开发进度对照表，按任务精准裁剪并缓存给外部编码 Agent（如 Claude Code / Cursor）的执行指令，开发踩坑后可一键提炼为平台资源草稿。
+- **集成测试** — 支持自然语言录入与 `.log / .csv / .json / .md / .docx` 实测数据上传，对照前 3 阶段做覆盖核对与漏测追问，生成含 Go / Conditional Go / No-Go 准出结论与 Mermaid 图表的验收报告，定稿后支持一键结项。
+- **侧边对话 + 版本管理** — 各阶段右侧对话框均共享当前项目上下文，可直接把修改应用到文档；支持多版本切换、导出 `.md`、确认定稿。
+- **跨项目沉淀** — 定稿的需求、系统设计与验收报告会按相关度自动推荐给后续相似项目，下游阶段也能直接展开查阅上游定稿。
 
 ---
 
@@ -236,7 +246,7 @@ SUPERCODER_SEARCH_API_KEY=<你的 SiliconFlow Key>
 docker compose up --build -d
 ```
 
-首次启动会自动执行 `infra/migrations/` 下的全部迁移（共 34 张表），并由 `seed` 服务导入 `resources/` 下的示例资源。确认服务可用：
+首次启动会自动执行 `infra/migrations/` 下的全部迁移（共 39 张表），并由 `seed` 服务导入 `resources/` 下的示例资源。确认服务可用：
 
 ```bash
 curl http://localhost:5173/v1/health
@@ -264,7 +274,7 @@ curl http://localhost:5173/v1/health
 | :--- | :--- |
 | 上传资源时返回 503 | `.env` 中设置 `SUPERCODER_GIT_READ_ONLY=false`，然后 `docker compose up -d api` 重建 |
 | AI 功能提示模型未启用 | 检查 `SUPERCODER_EXTERNAL_LLM_ENABLED` 与 `SUPERCODER_LLM_API_KEY`，修改后重建 `api` 与 `worker` |
-| 拉取新代码后 `/v1/health` 报缺表 | 已有数据卷不会自动执行新增迁移，手动导入缺失的迁移文件，例如：<br>`Get-Content -Raw infra/migrations/0005_design_assistant.sql \| docker exec -i piworksupercoder-mysql-1 mysql -uroot -proot supercoder` |
+| 拉取新代码后 `/v1/health` 报缺表 | 已有数据卷不会自动执行新增迁移，按顺序手动导入缺失的迁移文件（`0004`～`0007`），例如：<br>`Get-Content -Raw infra/migrations/0007_test_assistant.sql \| docker exec -i piworksupercoder-mysql-1 mysql -uroot -proot supercoder` |
 | 检索结果标记「降级」 | 未配置或无法访问 SiliconFlow，已自动退回关键词检索；补充 `SUPERCODER_SEARCH_API_KEY` 后重建 `api` |
 | 接口返回 401 | 确认已创建 `scripts/dev_tokens.json`，请求头使用 `Authorization: Bearer dev-engineer-token` |
 
@@ -313,7 +323,7 @@ SuperCoder
 │   └── mcp_server/      # stdio MCP Server
 ├── resources/           # 受管资源仓库（prompts / skills / tools / mcp / agents / workflows）
 ├── schemas/             # 资源清单 JSON Schema
-├── infra/migrations/    # MySQL 迁移脚本（0001 ~ 0005）
+├── infra/migrations/    # MySQL 迁移脚本（0001 ~ 0007）
 ├── evals/               # 检索、去重、推荐与工作流离线评测数据
 ├── scripts/             # 种子数据、校验、实测与评测脚本
 ├── tests/               # 单元与 API 集成测试
