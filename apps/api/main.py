@@ -16,6 +16,7 @@ from .config import Settings, get_settings
 from .dependencies import Container, build_container
 from .middleware.context import RequestContextMiddleware, register_exception_handlers
 from .routers import (
+    design_assistant,
     discovery,
     draft_commit,
     export,
@@ -83,6 +84,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app.include_router(verification.router, prefix=prefix)
     app.include_router(stage_workflows.router, prefix=prefix)
     app.include_router(requirement_assistant.router, prefix=prefix)
+    app.include_router(design_assistant.router, prefix=prefix)
     app.include_router(workflows.router, prefix=prefix)
     return app
 

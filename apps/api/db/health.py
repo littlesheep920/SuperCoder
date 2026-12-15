@@ -44,6 +44,9 @@ _EXPECTED_TABLES = frozenset(
         "project_requirement_session",
         "project_requirement_document",
         "project_requirement_message",
+        "project_design_session",
+        "project_design_document",
+        "project_design_message",
     }
 )
 

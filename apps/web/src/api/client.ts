@@ -23,6 +23,8 @@ import type {
   SearchRequest,
   SearchResponse,
   ProjectInstanceItem,
+  DesignDecisionSelection,
+  DesignWorkspace,
   RequirementAttachment,
   RequirementClarificationAnswer,
   RequirementWorkspace,
@@ -646,6 +648,118 @@ export const api = {
     body: { message: string; current_markdown?: string },
   ) =>
     request<RequirementWorkspace>(`/projects/${projectId}/requirements/chat`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  // --- Stage-2 System Design AI Workbench --------------------------------
+
+  getDesignWorkspace: (projectId: string) =>
+    request<DesignWorkspace>(`/projects/${projectId}/design/workspace`),
+
+  parseDesignFile: (
+    projectId: string,
+    body: { filename: string; content_base64: string },
+  ) =>
+    request<{ filename: string; char_count: number; content: string }>(
+      `/projects/${projectId}/design/parse-file`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+
+  saveDesignInput: (
+    projectId: string,
+    body: {
+      requirement_override?: string;
+      constraints_input?: string;
+      attachments?: RequirementAttachment[];
+      selected_resource_ids?: string[];
+      selected_history_doc_ids?: string[];
+    },
+  ) =>
+    request<DesignWorkspace>(`/projects/${projectId}/design/input`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  analyzeDesignOptions: (
+    projectId: string,
+    body: {
+      requirement_override?: string;
+      constraints_input?: string;
+      attachments?: RequirementAttachment[];
+      selected_resource_ids?: string[];
+      selected_history_doc_ids?: string[];
+    },
+  ) =>
+    request<DesignWorkspace>(`/projects/${projectId}/design/options`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  saveDesignDecisions: (
+    projectId: string,
+    selected_decisions: Record<string, DesignDecisionSelection>,
+  ) =>
+    request<DesignWorkspace>(`/projects/${projectId}/design/decisions`, {
+      method: "PUT",
+      body: JSON.stringify({ selected_decisions }),
+    }),
+
+  generateDesignDraft: (
+    projectId: string,
+    body: {
+      title?: string;
+      extra_instruction?: string;
+      selected_decisions?: Record<string, DesignDecisionSelection>;
+    },
+  ) =>
+    request<DesignWorkspace>(`/projects/${projectId}/design/draft`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  reviewDesignDocument: (
+    projectId: string,
+    body: { content_markdown?: string },
+  ) =>
+    request<DesignWorkspace>(`/projects/${projectId}/design/review`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  reviseDesignDocument: (
+    projectId: string,
+    body: {
+      current_markdown?: string;
+      finding_ids?: string[];
+      extra_instruction?: string;
+    },
+  ) =>
+    request<DesignWorkspace>(`/projects/${projectId}/design/revise`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  saveDesignDocument: (
+    projectId: string,
+    body: { title: string; content_markdown: string; note?: string },
+  ) =>
+    request<DesignWorkspace>(`/projects/${projectId}/design/documents`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  confirmDesignDocument: (projectId: string, docId: string) =>
+    request<DesignWorkspace>(
+      `/projects/${projectId}/design/documents/${docId}/confirm`,
+      { method: "POST" },
+    ),
+
+  chatDesignAssistant: (
+    projectId: string,
+    body: { message: string; current_markdown?: string },
+  ) =>
+    request<DesignWorkspace>(`/projects/${projectId}/design/chat`, {
       method: "POST",
       body: JSON.stringify(body),
     }),

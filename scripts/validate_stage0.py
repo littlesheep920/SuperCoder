@@ -1222,7 +1222,13 @@ def check_plaintext_secrets(root: Path) -> list[str]:
     # fixtures; scanning them would always report the fixtures themselves.
     excluded_names = {"test_stage0_validator.py", "test_secret_scanner_rules.py"}
     for path in sorted(root.rglob("*")):
-        if not path.is_file() or ".git" in path.parts or "__pycache__" in path.parts:
+        if (
+            not path.is_file()
+            or ".git" in path.parts
+            or "__pycache__" in path.parts
+            or "node_modules" in path.parts
+            or "dist" in path.parts
+        ):
             continue
         if path.name in excluded_names:
             continue
@@ -1496,7 +1502,12 @@ def check_api_contract(root: Path) -> list[str]:
 def check_python_files(root: Path) -> list[str]:
     errors: list[str] = []
     python_files = sorted(
-        path for path in root.rglob("*.py") if ".git" not in path.parts and "__pycache__" not in path.parts
+        path
+        for path in root.rglob("*.py")
+        if ".git" not in path.parts
+        and "__pycache__" not in path.parts
+        and "node_modules" not in path.parts
+        and "dist" not in path.parts
     )
     if not python_files:
         return ["no Stage 0 Python files were found"]

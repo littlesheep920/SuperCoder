@@ -264,6 +264,8 @@ class RepositoryHygieneTests(unittest.TestCase):
 
         found: set[str] = set()
         for path in (ROOT / "apps").rglob("*.py"):
+            if "node_modules" in path.parts or "dist" in path.parts:
+                continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):

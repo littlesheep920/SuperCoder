@@ -730,3 +730,101 @@ export interface RequirementWorkspace {
   messages: RequirementChatMessage[];
   latest_document?: RequirementDocument;
 }
+
+// --- Stage-2 System Design AI Workbench ---------------------------------
+
+export interface DesignOptionChoice {
+  label: string;
+  pros: string;
+  cons: string;
+  recommended: boolean;
+}
+
+export interface DesignDecisionItem {
+  id: string;
+  topic: string;
+  context: string;
+  severity: "high" | "medium" | "low";
+  default_choice: string;
+  options: DesignOptionChoice[];
+}
+
+export interface DesignDecisionSelection {
+  choice: string;
+  rationale: string;
+  deferred: boolean;
+}
+
+export interface DesignCoverageItem {
+  id: string;
+  requirement: string;
+  status: "covered" | "partial" | "missing";
+  design_ref: string;
+  note: string;
+}
+
+export interface DesignReviewFinding {
+  id: string;
+  severity: "P0" | "P1" | "P2";
+  category: string;
+  title: string;
+  detail: string;
+  suggestion: string;
+}
+
+export interface DesignUpstreamRequirement {
+  source: "confirmed" | "draft" | "raw_input" | "none";
+  doc_id: string | null;
+  title: string;
+  version_no: number | null;
+  content_markdown: string;
+}
+
+export interface DesignSession {
+  session_id: string;
+  project_id: string;
+  requirement_override: string;
+  constraints_input: string;
+  attachments: RequirementAttachment[];
+  selected_resource_ids: string[];
+  selected_history_doc_ids: string[];
+  analysis_summary: string;
+  decisions: DesignDecisionItem[];
+  selected_decisions: Record<string, DesignDecisionSelection>;
+  review_summary: string;
+  coverage_items: DesignCoverageItem[];
+  review_findings: DesignReviewFinding[];
+  last_model_used: string | null;
+  updated_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DesignDocument {
+  doc_id: string;
+  project_id: string;
+  project_name: string;
+  version_no: number;
+  title: string;
+  status: "draft" | "confirmed" | "superseded";
+  content_markdown: string;
+  source_summary: Record<string, unknown>;
+  note: string;
+  created_by: string;
+  created_at: string;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+}
+
+export interface DesignWorkspace {
+  project: ProjectInstanceItem;
+  llm_available: boolean;
+  upstream_requirement: DesignUpstreamRequirement;
+  session: DesignSession;
+  available_stage_resources: RequirementStageResourceOption[];
+  available_history_docs: RequirementHistoryCandidate[];
+  documents: DesignDocument[];
+  confirmed_document: DesignDocument | null;
+  messages: RequirementChatMessage[];
+  latest_document?: DesignDocument;
+}

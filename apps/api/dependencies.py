@@ -25,8 +25,14 @@ from .application.search_service import DocumentCache, SearchServiceFactory
 from .application.snapshots import SnapshotService
 from .application.versions import VersionQueryService
 from .application.stage_workflow_service import StageWorkflowService
+from .application.design_assistant import DesignAssistantService
 from .application.requirement_assistant import RequirementAssistantService
 from .application.verification_service import VerificationService
+from .repositories.sql_design_assistant import (
+    DesignAssistantRepository,
+    MemoryDesignAssistantRepository,
+    SqlDesignAssistantRepository,
+)
 from .repositories.sql_requirement_assistant import (
     MemoryRequirementAssistantRepository,
     RequirementAssistantRepository,
@@ -130,6 +136,8 @@ class Container:
     stage_workflows: StageWorkflowService | None = None
     requirement_assistant_repo: RequirementAssistantRepository | None = None
     requirement_assistant: RequirementAssistantService | None = None
+    design_assistant_repo: DesignAssistantRepository | None = None
+    design_assistant: DesignAssistantService | None = None
     mysql_engine: object = None
 
 
@@ -230,6 +238,19 @@ def build_container(settings: Settings | None = None) -> Container:
         git=git,
         llm=llm,
     )
+    design_assistant_repo: DesignAssistantRepository = (
+        SqlDesignAssistantRepository(uow_factory._sessionmaker)  # type: ignore[attr-defined]
+        if settings.mysql.enabled and hasattr(uow_factory, "_sessionmaker")
+        else MemoryDesignAssistantRepository()
+    )
+    design_assistant = DesignAssistantService(
+        uow_factory=uow_factory,
+        stage_workflow_repo=stage_workflow_repo,
+        requirement_repo=requirement_assistant_repo,
+        repo=design_assistant_repo,
+        git=git,
+        llm=llm,
+    )
     container.search._verification_repo = verification_repo
     container.search._stage_workflow_repo = stage_workflow_repo
     return replace(
@@ -242,6 +263,8 @@ def build_container(settings: Settings | None = None) -> Container:
         stage_workflows=stage_workflows,
         requirement_assistant_repo=requirement_assistant_repo,
         requirement_assistant=requirement_assistant,
+        design_assistant_repo=design_assistant_repo,
+        design_assistant=design_assistant,
         draft_comparer=DraftComparer(uow_factory),
         draft_commit=(
             None

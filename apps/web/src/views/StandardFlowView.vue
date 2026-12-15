@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api } from "../api/client";
 import type {
+  DesignDocument,
   ProjectInstanceItem,
   RequirementDocument,
   ResourceSummary,
@@ -10,6 +11,8 @@ import type {
   StageSearchHit,
   WorkflowTemplateItem,
 } from "../api/types";
+import DesignWorkbench from "../components/DesignWorkbench.vue";
+import MarkdownMermaidPreview from "../components/MarkdownMermaidPreview.vue";
 import RequirementWorkbench from "../components/RequirementWorkbench.vue";
 import { useCapabilities } from "../composables/useCapabilities";
 import { formatDateTime } from "../utils/time";
@@ -44,9 +47,11 @@ const depositNote = ref("");
 const error = ref("");
 const notice = ref("");
 
-// Stage-1 view toggle & downstream confirmed PRD reference
+// Stage-1 / Stage-2 view toggle & confirmed upstream deliverable references
 const reqViewTab = ref<"workbench" | "resources">("workbench");
+const designViewTab = ref<"workbench" | "resources">("workbench");
 const confirmedReqDoc = ref<RequirementDocument | null>(null);
+const confirmedDesignDoc = ref<DesignDocument | null>(null);
 
 const stages = computed(() => standardFlow.value?.stages ?? []);
 
@@ -63,6 +68,9 @@ const activeStage = computed(() => {
 
 const isRequirementsStage = computed(
   () => activeStage.value?.stage_key === "requirements" || activeStage.value?.ordinal === 1,
+);
+const isDesignStage = computed(
+  () => activeStage.value?.stage_key === "system-design" || activeStage.value?.ordinal === 2,
 );
 
 async function loadAll() {
@@ -93,6 +101,7 @@ async function loadAll() {
     } else {
       selectedProject.value = null;
       confirmedReqDoc.value = null;
+      confirmedDesignDoc.value = null;
       await loadActiveStageResources();
       await runStageSearch();
     }
@@ -101,21 +110,24 @@ async function loadAll() {
   }
 }
 
-async function loadConfirmedReqDoc(projectId: string) {
-  try {
-    const ws = await api.getRequirementWorkspace(projectId);
-    confirmedReqDoc.value = ws.confirmed_document;
-  } catch {
-    confirmedReqDoc.value = null;
-  }
+async function loadUpstreamConfirmedDocs(projectId: string) {
+  const [reqRes, desRes] = await Promise.allSettled([
+    api.getRequirementWorkspace(projectId),
+    api.getDesignWorkspace(projectId),
+  ]);
+  confirmedReqDoc.value = reqRes.status === "fulfilled" ? reqRes.value.confirmed_document : null;
+  confirmedDesignDoc.value = desRes.status === "fulfilled" ? desRes.value.confirmed_document : null;
 }
 
 function onRequirementConfirmed(doc: RequirementDocument) {
   confirmedReqDoc.value = doc;
 }
 
-function exportConfirmedDoc() {
-  const doc = confirmedReqDoc.value;
+function onDesignConfirmed(doc: DesignDocument) {
+  confirmedDesignDoc.value = doc;
+}
+
+function exportMarkdownDoc(doc: { title: string; version_no: number; content_markdown: string } | null) {
   if (!doc) return;
   const blob = new Blob([doc.content_markdown], { type: "text/markdown;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -137,7 +149,7 @@ async function openProject(projectId: string) {
     await Promise.all([
       loadActiveStageResources(),
       runStageSearch(),
-      loadConfirmedReqDoc(projectId),
+      loadUpstreamConfirmedDocs(projectId),
     ]);
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -376,6 +388,23 @@ onMounted(() => void loadAll());
           阶段资源（{{ stagePool.length }}）
         </button>
       </div>
+
+      <div v-else-if="isDesignStage && selectedProject" class="mode-switch">
+        <button
+          type="button"
+          :class="['mode-btn', designViewTab === 'workbench' ? 'active' : '']"
+          @click="designViewTab = 'workbench'"
+        >
+          AI 设计工作台
+        </button>
+        <button
+          type="button"
+          :class="['mode-btn', designViewTab === 'resources' ? 'active' : '']"
+          @click="designViewTab = 'resources'"
+        >
+          阶段资源（{{ stagePool.length }}）
+        </button>
+      </div>
     </div>
 
     <!-- Main workspace (100% full width — no left project sidebar) -->
@@ -387,33 +416,68 @@ onMounted(() => void loadAll());
         @confirmed="onRequirementConfirmed"
       />
 
-      <!-- Empty project prompt on Stage 1 -->
-      <div v-else-if="isRequirementsStage && !selectedProject" class="card empty-cta">
-        <span class="muted">先新建一个项目即可进入 AI 需求工作台</span>
+      <!-- Stage 2: AI System Design Workbench -->
+      <DesignWorkbench
+        v-else-if="isDesignStage && selectedProject && designViewTab === 'workbench'"
+        :project-id="selectedProject.project_id"
+        @confirmed="onDesignConfirmed"
+      />
+
+      <!-- Empty project prompt on Stage 1 or 2 -->
+      <div v-else-if="(isRequirementsStage || isDesignStage) && !selectedProject" class="card empty-cta">
+        <span class="muted">先新建一个项目即可进入 AI 工作台</span>
         <button v-if="can('workflow:manage')" class="primary" @click="showCreate = true">
           + 新建项目
         </button>
       </div>
 
-      <!-- Downstream stages: collapsible upstream confirmed PRD reference -->
-      <details
-        v-if="!isRequirementsStage && selectedProject && confirmedReqDoc"
-        class="card upstream-prd"
-      >
-        <summary>
-          <span class="upstream-title">
-            上游需求定稿：<strong>{{ confirmedReqDoc.title }}</strong>（v{{ confirmedReqDoc.version_no }} · {{ formatDateTime(confirmedReqDoc.confirmed_at) }}）
-          </span>
-          <button type="button" class="small-btn" style="flex-shrink: 0" @click.stop="exportConfirmedDoc">
-            导出 .md
-          </button>
-        </summary>
-        <pre class="upstream-prd-body">{{ confirmedReqDoc.content_markdown }}</pre>
-      </details>
+      <!-- Downstream stages (开发实现 / 集成测试): collapsible confirmed upstream PRD & System Design -->
+      <template v-if="!isRequirementsStage && !isDesignStage && selectedProject">
+        <details v-if="confirmedReqDoc" class="card upstream-prd">
+          <summary>
+            <span class="upstream-title">
+              上游需求定稿：<strong>{{ confirmedReqDoc.title }}</strong>（v{{ confirmedReqDoc.version_no }} · {{ formatDateTime(confirmedReqDoc.confirmed_at) }}）
+            </span>
+            <button
+              type="button"
+              class="small-btn"
+              style="flex-shrink: 0"
+              @click.stop="exportMarkdownDoc(confirmedReqDoc)"
+            >
+              导出 .md
+            </button>
+          </summary>
+          <pre class="upstream-prd-body">{{ confirmedReqDoc.content_markdown }}</pre>
+        </details>
+
+        <details v-if="confirmedDesignDoc" class="card upstream-prd">
+          <summary>
+            <span class="upstream-title">
+              上游系统设计定稿：<strong>{{ confirmedDesignDoc.title }}</strong>（v{{ confirmedDesignDoc.version_no }} · {{ formatDateTime(confirmedDesignDoc.confirmed_at) }}）
+            </span>
+            <button
+              type="button"
+              class="small-btn"
+              style="flex-shrink: 0"
+              @click.stop="exportMarkdownDoc(confirmedDesignDoc)"
+            >
+              导出 .md
+            </button>
+          </summary>
+          <div style="margin-top: 10px">
+            <MarkdownMermaidPreview :markdown="confirmedDesignDoc.content_markdown" />
+          </div>
+        </details>
+      </template>
 
       <!-- Stage resource search & management -->
       <div
-        v-if="!isRequirementsStage || !selectedProject || reqViewTab === 'resources'"
+        v-if="
+          (!isRequirementsStage && !isDesignStage) ||
+          !selectedProject ||
+          (isRequirementsStage && reqViewTab === 'resources') ||
+          (isDesignStage && designViewTab === 'resources')
+        "
         class="grid-2"
       >
         <div class="card">
