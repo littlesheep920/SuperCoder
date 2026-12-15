@@ -25,7 +25,13 @@ from .application.search_service import DocumentCache, SearchServiceFactory
 from .application.snapshots import SnapshotService
 from .application.versions import VersionQueryService
 from .application.stage_workflow_service import StageWorkflowService
+from .application.requirement_assistant import RequirementAssistantService
 from .application.verification_service import VerificationService
+from .repositories.sql_requirement_assistant import (
+    MemoryRequirementAssistantRepository,
+    RequirementAssistantRepository,
+    SqlRequirementAssistantRepository,
+)
 from .repositories.sql_stage_workflows import (
     MemoryStageWorkflowRepository,
     SqlStageWorkflowRepository,
@@ -122,6 +128,8 @@ class Container:
     verification: VerificationService | None = None
     stage_workflow_repo: StageWorkflowRepository | None = None
     stage_workflows: StageWorkflowService | None = None
+    requirement_assistant_repo: RequirementAssistantRepository | None = None
+    requirement_assistant: RequirementAssistantService | None = None
     mysql_engine: object = None
 
 
@@ -210,6 +218,18 @@ def build_container(settings: Settings | None = None) -> Container:
         stage_workflow_repo,
         verification_repo=verification_repo,
     )
+    requirement_assistant_repo: RequirementAssistantRepository = (
+        SqlRequirementAssistantRepository(uow_factory._sessionmaker)  # type: ignore[attr-defined]
+        if settings.mysql.enabled and hasattr(uow_factory, "_sessionmaker")
+        else MemoryRequirementAssistantRepository()
+    )
+    requirement_assistant = RequirementAssistantService(
+        uow_factory=uow_factory,
+        stage_workflow_repo=stage_workflow_repo,
+        repo=requirement_assistant_repo,
+        git=git,
+        llm=llm,
+    )
     container.search._verification_repo = verification_repo
     container.search._stage_workflow_repo = stage_workflow_repo
     return replace(
@@ -220,6 +240,8 @@ def build_container(settings: Settings | None = None) -> Container:
         verification=verification,
         stage_workflow_repo=stage_workflow_repo,
         stage_workflows=stage_workflows,
+        requirement_assistant_repo=requirement_assistant_repo,
+        requirement_assistant=requirement_assistant,
         draft_comparer=DraftComparer(uow_factory),
         draft_commit=(
             None

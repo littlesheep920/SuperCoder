@@ -41,6 +41,9 @@ _EXPECTED_TABLES = frozenset(
         "project_instance",
         "stage_resource_binding",
         "stage_reuse_event",
+        "project_requirement_session",
+        "project_requirement_document",
+        "project_requirement_message",
     }
 )
 

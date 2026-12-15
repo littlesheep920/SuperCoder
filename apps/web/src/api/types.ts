@@ -615,3 +615,118 @@ export interface StageSearchHit {
   artifact_hash: string;
   highlights: string[];
 }
+
+// --- Stage-1 Requirement Analysis AI Workbench ---------------------------
+
+export interface RequirementAttachment {
+  filename: string;
+  role: "input" | "reference";
+  content: string;
+  char_count?: number;
+}
+
+export interface RequirementChecklistItem {
+  id: string;
+  category: string;
+  item: string;
+  status: "covered" | "partial" | "missing";
+  finding: string;
+  suggestion: string;
+}
+
+export interface RequirementAmbiguity {
+  id: string;
+  topic: string;
+  original_quote: string;
+  question: string;
+  impact: string;
+  suggested_options: string[];
+  default_suggestion: string;
+  severity: "high" | "medium" | "low";
+}
+
+export interface RequirementClarificationAnswer {
+  answer: string;
+  deferred: boolean;
+}
+
+export interface RequirementSession {
+  session_id: string;
+  project_id: string;
+  raw_input: string;
+  attachments: RequirementAttachment[];
+  selected_resource_ids: string[];
+  selected_history_doc_ids: string[];
+  diagnosis_summary: string;
+  checklist_items: RequirementChecklistItem[];
+  ambiguities: RequirementAmbiguity[];
+  clarifications: Record<string, RequirementClarificationAnswer>;
+  last_model_used: string | null;
+  updated_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RequirementStageResourceOption {
+  resource_id: string;
+  version_id: string;
+  kind: string;
+  slug: string;
+  name: string;
+  description: string;
+  note: string;
+  body_excerpt: string;
+}
+
+export interface RequirementDocument {
+  doc_id: string;
+  project_id: string;
+  project_name: string;
+  version_no: number;
+  title: string;
+  status: "draft" | "confirmed" | "superseded";
+  content_markdown: string;
+  source_summary: Record<string, unknown>;
+  note: string;
+  created_by: string;
+  created_at: string;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+}
+
+export interface RequirementHistoryCandidate {
+  doc_id: string;
+  project_id: string;
+  project_name: string;
+  version_no: number;
+  title: string;
+  status: string;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+  relevance_score: number;
+  excerpt: string;
+}
+
+export interface RequirementChatMessage {
+  message_id: string;
+  project_id: string;
+  role: "user" | "assistant";
+  content: string;
+  suggested_markdown: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface RequirementWorkspace {
+  project: ProjectInstanceItem;
+  llm_available: boolean;
+  llm_model: string;
+  session: RequirementSession;
+  available_stage_resources: RequirementStageResourceOption[];
+  available_history_docs: RequirementHistoryCandidate[];
+  default_checklist: Array<{ id: string; category: string; item: string }>;
+  documents: RequirementDocument[];
+  confirmed_document: RequirementDocument | null;
+  messages: RequirementChatMessage[];
+  latest_document?: RequirementDocument;
+}

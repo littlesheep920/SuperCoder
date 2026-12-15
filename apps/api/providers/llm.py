@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Mapping, Protocol, Sequence
 
 import httpx
 
@@ -73,6 +73,15 @@ class LlmClient(Protocol):
         a request, not a guarantee: callers must still validate the shape.
         """
 
+    def chat(
+        self,
+        messages: Sequence[Mapping[str, str]],
+        *,
+        json_mode: bool = False,
+        max_tokens: int | None = None,
+    ) -> LlmResult:
+        """Return one completion from an explicit multi-turn message sequence."""
+
 
 class OpenAiCompatibleClient:
     """OpenAI-compatible chat completions over HTTP."""
@@ -119,17 +128,33 @@ class OpenAiCompatibleClient:
             pass
 
     def complete(self, *, system: str, user: str, json_mode: bool = False) -> LlmResult:
-        if not self._available:
-            raise LlmUnavailable("llm_disabled")
-
-        payload: dict[str, object] = {
-            "model": self._settings.model,
-            "messages": [
+        return self.chat(
+            [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
+            json_mode=json_mode,
+        )
+
+    def chat(
+        self,
+        messages: Sequence[Mapping[str, str]],
+        *,
+        json_mode: bool = False,
+        max_tokens: int | None = None,
+    ) -> LlmResult:
+        if not self._available:
+            raise LlmUnavailable("llm_disabled")
+
+        resolved_max_tokens = max_tokens if max_tokens is not None else self._settings.max_output_tokens
+        payload: dict[str, object] = {
+            "model": self._settings.model,
+            "messages": [
+                {"role": str(m["role"]), "content": str(m["content"])}
+                for m in messages
+            ],
             "temperature": self._settings.temperature,
-            "max_tokens": self._settings.max_output_tokens,
+            "max_tokens": resolved_max_tokens,
             "stream": False,
         }
         if json_mode:
@@ -144,10 +169,10 @@ class OpenAiCompatibleClient:
                 },
                 content=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             )
-        except httpx.HTTPError as error:
-            # Only the exception type crosses the boundary; URLs and bodies can
+        except httpx.HTTPError:
+            # Only the stable reason code crosses the boundary; URLs and bodies can
             # carry fragments of the prompt.
-            raise LlmError("llm_transport_error") from type(error).__name__
+            raise LlmError("llm_transport_error") from None
 
         if response.status_code >= 400:
             raise LlmError("llm_http_error", status=response.status_code)
@@ -156,8 +181,8 @@ class OpenAiCompatibleClient:
             body = response.json()
             choice = body["choices"][0]
             text = choice["message"].get("content") or ""
-        except (ValueError, KeyError, IndexError, TypeError) as error:
-            raise LlmError("llm_response_malformed") from type(error).__name__
+        except (ValueError, KeyError, IndexError, TypeError):
+            raise LlmError("llm_response_malformed") from None
 
         usage = body.get("usage") or {}
         return LlmResult(

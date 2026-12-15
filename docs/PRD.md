@@ -76,11 +76,12 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 - **阶段资源关联（`stage_resource_binding`）**：将已发布资源关联到某流程的特定阶段，并记录来源项目、适用说明与添加人。
 - **阶段使用记录（`stage_reuse_event`）**：记录工程师在某项目某阶段导出/使用资源的行为与反馈（`adopted` / `helpful` / `needs_work`），驱动阶段推荐排序与使用次数统计。
 
-### 4.4 数据库表结构（共 28 张表）
+### 4.4 数据库表结构（共 31 张表）
 
 - **基础资源与治理表（`0001_stage0_contract.sql`，16 张）**：`resource`、`resource_version`、`resource_tag`、`resource_category`、`resource_runtime`、`resource_dependency`、`resource_review`、`workflow_definition`、`workflow_run`、`job`、`job_event`、`resource_usage`、`resource_index_status`、`resource_duplicate_candidate`、`resource_evaluation`、`audit_log`。
 - **身份与授权投影表（`0002_stage1_extensions.sql`，6 张）**：`user_identity_projection`、`team_identity_projection`、`team_membership_projection`、`role_capability_projection`、`resource_permission`、`authorization_grant_projection`。
 - **自动测试与阶段协作表（`0003_stage_reuse_and_verification.sql`，6 张）**：`resource_verification_run`、`workflow_template`、`workflow_stage`、`project_instance`、`stage_resource_binding`、`stage_reuse_event`。
+- **AI 需求分析工作台表（`0004_requirement_assistant.sql`，3 张）**：`project_requirement_session`、`project_requirement_document`、`project_requirement_message`。
 
 ---
 
@@ -92,7 +93,7 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 
 | 导航分组 | 页面名称 | 路由 | 核心能力 |
 | --- | --- | --- | --- |
-| 工作流 | 标准研发流程 | `/standard-flow` | 固定 4 阶段进度卡片、免选模板一键新建项目、切换项目阶段、阶段内搜索/导出资源、添加或移出本阶段共享资源 |
+| 工作流 | 标准研发流程 | `/standard-flow` | 固定 4 阶段进度卡片、免选模板一键新建项目、第一阶段内置「AI 需求工作台」（查漏补缺/边界澄清/初稿生成/联动对话/定稿沉淀）与「阶段资源管理」双视图，下游阶段可展开引用上游需求定稿 |
 | 工作流 | 工作流模板 | `/workflows` | 浏览与新建自定义工作流模板、增删改阶段顺序、查看并管理各阶段关联资源、一键用该模板建项目 |
 | 工作流 | 项目管理 | `/projects` | 专门管理基于自定义模板创建的项目（与标准研发流程项目分离），推进阶段、搜索并导出本阶段资源、向当前阶段添加资源 |
 | 资源库 | 搜索资源 | `/discovery` | 三栏混合检索台：左侧类型/标签/运行时筛选、中间排序结果列表与高亮、右侧打分依据与详情预览 |
@@ -164,7 +165,7 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 
 ## 8. 接口与集成
 
-- **REST API（`/v1/*`）**：后端共实现 **57 个路由**，覆盖 OpenAPI 冻结契约中的 **43 个操作**（`apps/api/openapi.stage0.yaml`），以及阶段工作流（14 路由）、自动测试（2 路由）、阶段检索（1 路由）、AI 草稿与提交（3 路由）、导出（2 路由）及契约外运行态探针端点（`/health`、`/ready`、`/auth/me`）。
+- **REST API（`/v1/*`）**：后端共实现 **66 个路由**，覆盖 OpenAPI 冻结契约中的 **43 个操作**（`apps/api/openapi.stage0.yaml`），以及阶段工作流（14 路由）、AI 需求分析工作台（9 路由）、自动测试（2 路由）、阶段检索（1 路由）、AI 草稿与提交（3 路由）、导出（2 路由）及契约外运行态探针端点（`/health`、`/ready`、`/auth/me`）。
 - **外部模型与检索服务**：通过 `.env` 配置 OpenAI 兼容接口（当前实测接入 DeepSeek `deepseek-chat` 与 SiliconFlow `Qwen/Qwen3-Embedding-0.6B` / `BAAI/bge-reranker-v2-m3`），所有外部调用支持超时保护与安全降级。
 - **本地开发与 CI 门禁**：仓库配置 `.githooks/pre-commit`，提交前自动执行 Stage 0 校验（含明文密钥扫描、Schema 与契约检查）、Stage 1 校验与 `docker compose config` 检查。
 
@@ -212,7 +213,7 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 | --- | --- | --- |
 | 资源上传（手动多文件表单 + AI 读文件上传） | 已实现并验证 | 支持 6 类资源、多附件、测试样例导入、自动算 SHA-256 与落盘入库 |
 | 自动测试门禁（Python 沙盒 + LLM-as-a-Judge） | 已实现并验证 | 实测打分、4 维报告持久化、通过后支持作者本人快速发布 |
-| 标准研发流程（固定 4 阶段） | 已实现并验证 | 内置 `需求分析 → 系统设计 → 开发实现 → 集成测试`，免选模板直接建项目，防删改 |
+| 标准研发流程（固定 4 阶段 + AI 需求工作台） | 已实现并验证 | 内置 `需求分析 → 系统设计 → 开发实现 → 集成测试`，免选模板直接建项目；第一阶段嵌入「两段式需求诊断与初稿生成 + 侧边联动对话」工作台，支持 `.md/.txt/.docx` 上传、多版本定稿、历史需求参考检索与下游阶段引用 |
 | 工作流（自定义模板与项目管理） | 已实现并验证 | 自由增删改阶段、阶段关联资源、跨项目导出复用与使用次数统计 |
 | 混合检索与阶段优先推荐 | 已实现并验证 | BM25 + 向量 + 重排 + 阶段/评测/使用加权，支持降级回退 |
 | 能力发现 Agent（AI 找资源） | 已实现并验证 | 基于真实已发布候选输出带证据推荐与可审计拒答 |
@@ -223,5 +224,5 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 ### 11.2 契约覆盖汇总
 
 - OpenAPI 冻结契约（`apps/api/openapi.stage0.yaml`）：**43 个操作**（均已实现）
-- 当前 API 路由总数：**57 个路由**（含冻结契约及扩展工作流/测试/上传/导出路由）
+- 当前 API 路由总数：**66 个路由**（含冻结契约及扩展工作流/需求助手/测试/上传/导出路由）
 - 契约外基础探针端点：`/health`、`/ready`、`/auth/me`

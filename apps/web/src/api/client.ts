@@ -23,6 +23,9 @@ import type {
   SearchRequest,
   SearchResponse,
   ProjectInstanceItem,
+  RequirementAttachment,
+  RequirementClarificationAnswer,
+  RequirementWorkspace,
   StageDepositedResource,
   StageReuseEvent,
   StageSearchHit,
@@ -558,5 +561,93 @@ export const api = {
       "/search/stage-resources",
       { method: "POST", body: JSON.stringify(body) },
     ),
+
+  // --- Stage-1 Requirement Analysis AI Workbench -------------------------
+
+  getRequirementWorkspace: (projectId: string) =>
+    request<RequirementWorkspace>(`/projects/${projectId}/requirements/workspace`),
+
+  parseRequirementFile: (
+    projectId: string,
+    body: { filename: string; content_base64: string },
+  ) =>
+    request<{ filename: string; char_count: number; content: string }>(
+      `/projects/${projectId}/requirements/parse-file`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+
+  saveRequirementInput: (
+    projectId: string,
+    body: {
+      raw_input: string;
+      attachments?: RequirementAttachment[];
+      selected_resource_ids?: string[];
+      selected_history_doc_ids?: string[];
+    },
+  ) =>
+    request<RequirementWorkspace>(`/projects/${projectId}/requirements/input`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  diagnoseRequirements: (
+    projectId: string,
+    body: {
+      raw_input?: string;
+      attachments?: RequirementAttachment[];
+      selected_resource_ids?: string[];
+      selected_history_doc_ids?: string[];
+    },
+  ) =>
+    request<RequirementWorkspace>(`/projects/${projectId}/requirements/diagnose`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  saveRequirementClarifications: (
+    projectId: string,
+    clarifications: Record<string, RequirementClarificationAnswer>,
+  ) =>
+    request<RequirementWorkspace>(`/projects/${projectId}/requirements/clarifications`, {
+      method: "PUT",
+      body: JSON.stringify({ clarifications }),
+    }),
+
+  generateRequirementDraft: (
+    projectId: string,
+    body: {
+      title?: string;
+      extra_instruction?: string;
+      clarifications?: Record<string, RequirementClarificationAnswer>;
+    },
+  ) =>
+    request<RequirementWorkspace>(`/projects/${projectId}/requirements/draft`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  saveRequirementDocument: (
+    projectId: string,
+    body: { title: string; content_markdown: string; note?: string },
+  ) =>
+    request<RequirementWorkspace>(`/projects/${projectId}/requirements/documents`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  confirmRequirementDocument: (projectId: string, docId: string) =>
+    request<RequirementWorkspace>(
+      `/projects/${projectId}/requirements/documents/${docId}/confirm`,
+      { method: "POST" },
+    ),
+
+  chatRequirementAssistant: (
+    projectId: string,
+    body: { message: string; current_markdown?: string },
+  ) =>
+    request<RequirementWorkspace>(`/projects/${projectId}/requirements/chat`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 
 };

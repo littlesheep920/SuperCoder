@@ -4,12 +4,15 @@ import { useRouter } from "vue-router";
 import { api } from "../api/client";
 import type {
   ProjectInstanceItem,
+  RequirementDocument,
   ResourceSummary,
   StageDepositedResource,
   StageSearchHit,
   WorkflowTemplateItem,
 } from "../api/types";
+import RequirementWorkbench from "../components/RequirementWorkbench.vue";
 import { useCapabilities } from "../composables/useCapabilities";
+import { formatDateTime } from "../utils/time";
 
 const router = useRouter();
 const { can } = useCapabilities();
@@ -21,7 +24,7 @@ const selectedStageId = ref<string>("");
 const stagePool = ref<StageDepositedResource[]>([]);
 const publishedResources = ref<ResourceSummary[]>([]);
 
-// Direct create project form (no template selector needed)
+// Direct create project form
 const showCreate = ref(false);
 const formName = ref("");
 const formDescription = ref("");
@@ -41,6 +44,10 @@ const depositNote = ref("");
 const error = ref("");
 const notice = ref("");
 
+// Stage-1 view toggle & downstream confirmed PRD reference
+const reqViewTab = ref<"workbench" | "resources">("workbench");
+const confirmedReqDoc = ref<RequirementDocument | null>(null);
+
 const stages = computed(() => standardFlow.value?.stages ?? []);
 
 const activeStage = computed(() => {
@@ -53,6 +60,10 @@ const activeStage = computed(() => {
   }
   return stages.value.find((s) => s.stage_id === selectedStageId.value) ?? stages.value[0] ?? null;
 });
+
+const isRequirementsStage = computed(
+  () => activeStage.value?.stage_key === "requirements" || activeStage.value?.ordinal === 1,
+);
 
 async function loadAll() {
   error.value = "";
@@ -81,6 +92,7 @@ async function loadAll() {
       await openProject(projRes.items[0].project_id);
     } else {
       selectedProject.value = null;
+      confirmedReqDoc.value = null;
       await loadActiveStageResources();
       await runStageSearch();
     }
@@ -89,15 +101,44 @@ async function loadAll() {
   }
 }
 
+async function loadConfirmedReqDoc(projectId: string) {
+  try {
+    const ws = await api.getRequirementWorkspace(projectId);
+    confirmedReqDoc.value = ws.confirmed_document;
+  } catch {
+    confirmedReqDoc.value = null;
+  }
+}
+
+function onRequirementConfirmed(doc: RequirementDocument) {
+  confirmedReqDoc.value = doc;
+}
+
+function exportConfirmedDoc() {
+  const doc = confirmedReqDoc.value;
+  if (!doc) return;
+  const blob = new Blob([doc.content_markdown], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${doc.title.replace(/[\\/:*?"<>|]+/g, "-")}-v${doc.version_no}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 async function openProject(projectId: string) {
+  if (!projectId) return;
   error.value = "";
   try {
     selectedProject.value = await api.getProject(projectId);
     if (selectedProject.value.current_stage_id) {
       selectedStageId.value = selectedProject.value.current_stage_id;
     }
-    await loadActiveStageResources();
-    await runStageSearch();
+    await Promise.all([
+      loadActiveStageResources(),
+      runStageSearch(),
+      loadConfirmedReqDoc(projectId),
+    ]);
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   }
@@ -106,12 +147,9 @@ async function openProject(projectId: string) {
 async function createProject() {
   error.value = "";
   notice.value = "";
-  if (!standardFlow.value) {
-    error.value = "标准研发流程尚未就绪，请刷新重试。";
-    return;
-  }
+  if (!standardFlow.value) return;
   if (!formName.value.trim()) {
-    error.value = "请填写项目名称。";
+    error.value = "请填写项目名称";
     return;
   }
   creating.value = true;
@@ -124,7 +162,7 @@ async function createProject() {
     showCreate.value = false;
     formName.value = "";
     formDescription.value = "";
-    notice.value = `已新建标准研发项目「${created.name}」，当前处于「需求分析」阶段。`;
+    reqViewTab.value = "workbench";
     await loadAll();
     await openProject(created.project_id);
   } catch (e) {
@@ -196,7 +234,7 @@ async function exportAndUseResource(resourceId: string, versionId: string, name:
       api.saveDownload(dl);
       exportedFile = dl.filename;
     } catch {
-      // Resource kind without archive target still records usage below.
+      // Resource kind without archive target still records usage.
     }
     if (selectedProject.value) {
       const ev = await api.recordStageReuse(
@@ -205,13 +243,11 @@ async function exportAndUseResource(resourceId: string, versionId: string, name:
         { resource_id: resourceId, version_id: versionId, feedback: "adopted" },
       );
       notice.value = exportedFile
-        ? `已导出「${name}」（${exportedFile}），并记录在「${activeStage.value.title}」阶段使用（累计已用 ${ev.resource_reuse_count} 次）。`
-        : `已记录在「${activeStage.value.title}」阶段使用「${name}」（累计已用 ${ev.resource_reuse_count} 次）。`;
+        ? `已导出「${name}」（已用 ${ev.resource_reuse_count} 次）`
+        : `已记录使用「${name}」（已用 ${ev.resource_reuse_count} 次）`;
       await openProject(selectedProject.value.project_id);
-    } else {
-      notice.value = exportedFile
-        ? `已导出「${name}」（${exportedFile}）。`
-        : `可新建项目后在「${activeStage.value.title}」阶段跟踪使用记录。`;
+    } else if (exportedFile) {
+      notice.value = `已导出「${name}」`;
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -228,10 +264,9 @@ async function depositToStage() {
       source_project_id: selectedProject.value?.project_id,
       note: depositNote.value.trim(),
     });
-    notice.value = `已将资源添加到标准研发流程的「${activeStage.value.title}」阶段，所有标准研发项目均可直接搜到使用。`;
+    notice.value = `已添加到「${activeStage.value.title}」`;
     depositResourceId.value = "";
     depositNote.value = "";
-    // Refresh stage resource counts and list
     const flowRes = await api.listWorkflowTemplates({ category: "builtin_fixed" });
     standardFlow.value = flowRes.items[0] ?? standardFlow.value;
     await loadActiveStageResources();
@@ -263,14 +298,22 @@ onMounted(() => void loadAll());
 </script>
 
 <template>
-  <div class="standard-flow">
-    <!-- Top header -->
-    <div class="page-head">
-      <div>
+  <div class="std-flow">
+    <!-- Top compact bar: Title + Project switcher + New project -->
+    <div class="top-bar">
+      <div class="top-left">
         <h2 style="margin: 0">标准研发流程</h2>
-        <p class="muted small" style="margin: 4px 0 0">
-          固定四阶段流程：需求分析 → 系统设计 → 开发实现 → 集成测试。直接新建项目即可推进，无需选择模板。
-        </p>
+        <select
+          v-if="projects.length > 0"
+          :value="selectedProject?.project_id ?? ''"
+          class="proj-select"
+          @change="openProject(($event.target as HTMLSelectElement).value)"
+        >
+          <option v-for="p in projects" :key="p.project_id" :value="p.project_id">
+            {{ p.name }}
+          </option>
+        </select>
+        <span v-else class="muted small">暂无项目</span>
       </div>
       <button v-if="can('workflow:manage')" class="primary" @click="showCreate = !showCreate">
         {{ showCreate ? "取消" : "+ 新建项目" }}
@@ -280,387 +323,369 @@ onMounted(() => void loadAll());
     <p v-if="error" class="error">{{ error }}</p>
     <p v-if="notice" class="notice">{{ notice }}</p>
 
-    <!-- Direct project creation (no template picker) -->
-    <div v-if="showCreate" class="card create-box">
-      <h3 style="margin: 0 0 10px">新建标准研发项目</h3>
-      <div class="create-grid">
-        <div>
-          <label>项目名称 *</label>
-          <input
-            v-model="formName"
-            placeholder="例如：会员积分系统二期"
-            @keyup.enter="createProject"
-          />
-        </div>
-        <div>
-          <label>项目简介（可选）</label>
-          <input
-            v-model="formDescription"
-            placeholder="简述业务目标或背景"
-            @keyup.enter="createProject"
-          />
-        </div>
-      </div>
-      <div class="row" style="margin-top: 12px; gap: 8px">
-        <button class="primary" :disabled="creating || !formName.trim()" @click="createProject">
-          {{ creating ? "创建中…" : "创建并进入需求分析" }}
-        </button>
-        <button @click="showCreate = false">取消</button>
-      </div>
+    <!-- Inline new project bar -->
+    <div v-if="showCreate" class="card create-bar">
+      <input
+        v-model="formName"
+        placeholder="项目名称 *"
+        style="flex: 1; min-width: 180px"
+        @keyup.enter="createProject"
+      />
+      <input
+        v-model="formDescription"
+        placeholder="简介（可选）"
+        style="flex: 1.4; min-width: 200px"
+        @keyup.enter="createProject"
+      />
+      <button class="primary" :disabled="creating || !formName.trim()" @click="createProject">
+        {{ creating ? "创建中…" : "创建" }}
+      </button>
     </div>
 
-    <!-- Fixed 4-stage pipeline bar -->
-    <div class="card pipeline-card">
-      <div class="pipeline-head">
-        <span class="muted small">
-          {{ selectedProject ? `当前项目「${selectedProject.name}」— 点击阶段切换项目进度` : "固定研发四阶段 — 点击阶段查看或管理该阶段共享资源" }}
-        </span>
-      </div>
-      <div class="pipeline-steps">
-        <button
-          v-for="st in stages"
-          :key="st.stage_id"
-          type="button"
-          :class="['pipe-step', activeStage?.stage_id === st.stage_id ? 'active' : '']"
-          @click="selectOrMoveStage(st.stage_id)"
-        >
-          <div class="pipe-step-top">
-            <span class="pipe-num">{{ st.ordinal }}</span>
-            <span class="pipe-title">{{ st.title }}</span>
-            <span class="pipe-count">{{ st.resource_count ?? 0 }} 资源</span>
-          </div>
-          <div class="pipe-desc">{{ st.description }}</div>
-        </button>
-      </div>
-    </div>
-
-    <!-- Main two-column workspace -->
-    <div class="layout">
-      <!-- Left: Projects under standard R&D flow -->
-      <div class="card">
-        <h3 style="margin: 0 0 10px">项目列表（{{ projects.length }}）</h3>
-        <div v-if="projects.length === 0" class="empty-proj">
-          <p class="muted small" style="margin: 0 0 10px">
-            还没有标准研发项目。点击右上角「+ 新建项目」即可直接开始，无需选择模板。
-          </p>
+    <!-- Compact single-row 4-stage stepper + Stage 1 view switch -->
+    <div class="stepper-bar card">
+      <div class="stepper-steps">
+        <template v-for="(st, idx) in stages" :key="st.stage_id">
           <button
-            v-if="can('workflow:manage')"
-            class="primary small-btn"
-            @click="showCreate = true"
+            type="button"
+            :title="st.description"
+            :class="['step-pill', activeStage?.stage_id === st.stage_id ? 'active' : '']"
+            @click="selectOrMoveStage(st.stage_id)"
           >
-            + 立即新建项目
+            <span class="step-idx">{{ st.ordinal }}</span>
+            <span class="step-label">{{ st.title }}</span>
+            <span v-if="(st.resource_count ?? 0) > 0" class="step-badge">{{ st.resource_count }}</span>
           </button>
-        </div>
-        <div
-          v-for="p in projects"
-          :key="p.project_id"
-          :class="['proj-item', selectedProject?.project_id === p.project_id ? 'active' : '']"
-          @click="openProject(p.project_id)"
-        >
-          <div class="proj-title-row">
-            <strong>{{ p.name }}</strong>
-            <span class="stage-tag">
-              {{ stages.find((s) => s.stage_id === p.current_stage_id)?.title ?? "需求分析" }}
-            </span>
-          </div>
-          <p v-if="p.description" class="muted small" style="margin: 4px 0">{{ p.description }}</p>
-          <span class="muted small">创建人：{{ p.created_by }}</span>
-        </div>
+          <span v-if="idx < stages.length - 1" class="step-arrow">→</span>
+        </template>
       </div>
 
-      <!-- Right: Active stage search & resource management -->
-      <div v-if="activeStage" class="right-col">
-        <div class="grid-2">
-          <!-- Left pane: Search & export resources -->
-          <div class="card">
-            <h3 style="margin: 0 0 4px">查找本阶段资源</h3>
-            <p class="muted small" style="margin: 0 0 10px">
-              当前阶段：<strong>{{ activeStage.title }}</strong>（优先推荐本阶段已关联、高评分、常用的资源）
-            </p>
-            <div class="row" style="gap: 6px; margin-bottom: 8px">
-              <input
-                v-model="searchQuery"
-                :placeholder="`搜索「${activeStage.title}」相关资源…`"
-                style="flex: 1"
-                @keyup.enter="runStageSearch"
-              />
-              <button class="primary" :disabled="searching" @click="runStageSearch">
-                {{ searching ? "搜索中…" : "搜索" }}
+      <div v-if="isRequirementsStage && selectedProject" class="mode-switch">
+        <button
+          type="button"
+          :class="['mode-btn', reqViewTab === 'workbench' ? 'active' : '']"
+          @click="reqViewTab = 'workbench'"
+        >
+          AI 需求工作台
+        </button>
+        <button
+          type="button"
+          :class="['mode-btn', reqViewTab === 'resources' ? 'active' : '']"
+          @click="reqViewTab = 'resources'"
+        >
+          阶段资源（{{ stagePool.length }}）
+        </button>
+      </div>
+    </div>
+
+    <!-- Main workspace (100% full width — no left project sidebar) -->
+    <template v-if="activeStage">
+      <!-- Stage 1: AI Requirement Workbench -->
+      <RequirementWorkbench
+        v-if="isRequirementsStage && selectedProject && reqViewTab === 'workbench'"
+        :project-id="selectedProject.project_id"
+        @confirmed="onRequirementConfirmed"
+      />
+
+      <!-- Empty project prompt on Stage 1 -->
+      <div v-else-if="isRequirementsStage && !selectedProject" class="card empty-cta">
+        <span class="muted">先新建一个项目即可进入 AI 需求工作台</span>
+        <button v-if="can('workflow:manage')" class="primary" @click="showCreate = true">
+          + 新建项目
+        </button>
+      </div>
+
+      <!-- Downstream stages: collapsible upstream confirmed PRD reference -->
+      <details
+        v-if="!isRequirementsStage && selectedProject && confirmedReqDoc"
+        class="card upstream-prd"
+      >
+        <summary>
+          <span class="upstream-title">
+            上游需求定稿：<strong>{{ confirmedReqDoc.title }}</strong>（v{{ confirmedReqDoc.version_no }} · {{ formatDateTime(confirmedReqDoc.confirmed_at) }}）
+          </span>
+          <button type="button" class="small-btn" style="flex-shrink: 0" @click.stop="exportConfirmedDoc">
+            导出 .md
+          </button>
+        </summary>
+        <pre class="upstream-prd-body">{{ confirmedReqDoc.content_markdown }}</pre>
+      </details>
+
+      <!-- Stage resource search & management -->
+      <div
+        v-if="!isRequirementsStage || !selectedProject || reqViewTab === 'resources'"
+        class="grid-2"
+      >
+        <div class="card">
+          <h3 style="margin: 0 0 10px">查找本阶段资源</h3>
+          <div class="row" style="gap: 6px; margin-bottom: 8px">
+            <input
+              v-model="searchQuery"
+              :placeholder="`搜索「${activeStage.title}」资源…`"
+              style="flex: 1"
+              @keyup.enter="runStageSearch"
+            />
+            <button class="primary" :disabled="searching" @click="runStageSearch">
+              {{ searching ? "搜索中…" : "搜索" }}
+            </button>
+          </div>
+          <div class="row small muted" style="gap: 12px; margin-bottom: 10px">
+            <label><input type="checkbox" v-model="strictStage" @change="runStageSearch" /> 只看本阶段</label>
+            <label><input type="checkbox" v-model="verifiedOnly" @change="runStageSearch" /> 只看已通过评测</label>
+          </div>
+
+          <div v-if="searchHits.length === 0" class="muted small">暂无匹配资源</div>
+          <div v-for="hit in searchHits" :key="hit.version_id" class="hit-card">
+            <div class="hit-top-row">
+              <div class="hit-title-group">
+                <span class="kind-pill">{{ hit.kind }}</span>
+                <router-link :to="`/resources/${hit.resource_id}`" class="link">
+                  <strong>{{ hit.name }}</strong>
+                </router-link>
+                <span class="muted small"> v{{ hit.version }}</span>
+              </div>
+              <button
+                v-if="can('workflow:manage')"
+                class="primary small-btn"
+                @click="exportAndUseResource(hit.resource_id, hit.version_id, hit.name)"
+              >
+                导出
               </button>
             </div>
-            <div class="row small muted" style="gap: 12px; margin-bottom: 10px">
-              <label><input type="checkbox" v-model="strictStage" @change="runStageSearch" /> 只看本阶段</label>
-              <label><input type="checkbox" v-model="verifiedOnly" @change="runStageSearch" /> 只看已通过评测</label>
+            <div class="hit-badges">
+              <span v-if="hit.stage_matched" class="stage-pill">本阶段</span>
+              <span v-if="hit.verification_passed" class="score-pill">评测 {{ hit.verification_score }} 分</span>
+              <span v-if="hit.reuse_count > 0" class="reuse-pill">已用 {{ hit.reuse_count }} 次</span>
             </div>
+            <p class="small" style="margin: 6px 0 0">{{ hit.description }}</p>
+          </div>
+        </div>
 
-            <div v-if="searchHits.length === 0" class="muted small">
-              当前条件下暂无匹配资源。可取消勾选「只看本阶段」在全库中搜索。
-            </div>
-            <div v-for="hit in searchHits" :key="hit.version_id" class="hit-card">
-              <div class="hit-top-row">
-                <div class="hit-title-group">
-                  <span class="kind-pill">{{ hit.kind }}</span>
-                  <router-link :to="`/resources/${hit.resource_id}`" class="link">
-                    <strong>{{ hit.name }}</strong>
-                  </router-link>
-                  <span class="muted small"> v{{ hit.version }}</span>
-                </div>
-                <button
-                  v-if="can('workflow:manage')"
-                  class="primary small-btn"
-                  @click="exportAndUseResource(hit.resource_id, hit.version_id, hit.name)"
-                >
-                  导出
-                </button>
-              </div>
-              <div class="hit-badges">
-                <span v-if="hit.stage_matched" class="stage-pill">本阶段</span>
-                <span v-if="hit.verification_passed" class="score-pill">评测 {{ hit.verification_score }} 分</span>
-                <span v-if="hit.reuse_count > 0" class="reuse-pill">已用 {{ hit.reuse_count }} 次</span>
-              </div>
-              <p class="small" style="margin: 6px 0 4px">{{ hit.description }}</p>
-              <div class="muted small">
-                匹配分：{{ hit.score.toFixed(3) }}
-                <span v-if="hit.stage_labels.length"> · 阶段：{{ hit.stage_labels.join(" / ") }}</span>
-              </div>
+        <div class="card">
+          <h3 style="margin: 0 0 10px">阶段资源（{{ stagePool.length }}）</h3>
+          <div v-if="can('workflow:manage')" class="deposit-box">
+            <select v-model="depositResourceId">
+              <option value="">选择已发布资源添加到本阶段…</option>
+              <option v-for="r in publishedResources" :key="r.resource_id" :value="r.resource_id">
+                [{{ r.kind }}] {{ r.selected_version?.name ?? r.slug }}
+              </option>
+            </select>
+            <input v-model="depositNote" placeholder="适用说明（可选）" style="margin-top: 6px" />
+            <div class="row" style="margin-top: 8px; gap: 8px; flex-wrap: wrap">
+              <button class="primary small-btn" :disabled="!depositResourceId" @click="depositToStage">
+                添加
+              </button>
+              <button class="small-btn" @click="goUploadResource">上传新资源 →</button>
             </div>
           </div>
 
-          <!-- Right pane: Add resource & list bound stage resources -->
-          <div class="card">
-            <h3 style="margin: 0 0 4px">添加资源到本阶段</h3>
-            <p class="muted small" style="margin: 0 0 10px">
-              把在「{{ activeStage.title }}」阶段验证好用的 Prompt / Skill / Tool / MCP 添加进来，后续所有标准研发项目都能直接搜到。
-            </p>
-            <div v-if="can('workflow:manage')" class="deposit-box">
-              <label>选择已发布资源</label>
-              <select v-model="depositResourceId">
-                <option value="">请选择已发布资源…</option>
-                <option v-for="r in publishedResources" :key="r.resource_id" :value="r.resource_id">
-                  [{{ r.kind }}] {{ r.selected_version?.name ?? r.slug }} ({{ r.slug }})
-                </option>
-              </select>
-              <label style="margin-top: 8px">适用说明（可选）</label>
-              <input v-model="depositNote" placeholder="例如：需求评审时用来自动生成验收清单" />
-              <div class="row" style="margin-top: 10px; gap: 8px; flex-wrap: wrap">
-                <button class="primary" :disabled="!depositResourceId" @click="depositToStage">
-                  添加到本阶段
+          <div v-if="stagePool.length === 0" class="muted small" style="margin-top: 10px">
+            尚未关联资源
+          </div>
+          <div v-for="res in stagePool" :key="res.binding_id" class="pool-item">
+            <div class="row" style="justify-content: space-between; align-items: center; gap: 6px">
+              <div>
+                <span class="kind-pill">{{ res.kind }}</span>
+                <router-link :to="`/resources/${res.resource_id}`" class="link">
+                  <strong>{{ res.name }}</strong>
+                </router-link>
+              </div>
+              <div class="row" style="gap: 6px; align-items: center">
+                <span class="reuse-pill">已用 {{ res.reuse_count }} 次</span>
+                <button
+                  v-if="can('workflow:manage')"
+                  class="small-btn"
+                  @click="unbindResource(res.resource_id)"
+                >
+                  移出
                 </button>
-                <button @click="goUploadResource">去上传新资源 →</button>
               </div>
             </div>
-
-            <h4 style="margin: 16px 0 8px">
-              「{{ activeStage.title }}」已关联资源（{{ stagePool.length }}）
-            </h4>
-            <div v-if="stagePool.length === 0" class="muted small">
-              该阶段尚未关联资源，可在上方直接添加已发布的优质资源。
-            </div>
-            <div v-for="res in stagePool" :key="res.binding_id" class="pool-item">
-              <div class="row" style="justify-content: space-between; align-items: center; gap: 6px">
-                <div>
-                  <span class="kind-pill">{{ res.kind }}</span>
-                  <router-link :to="`/resources/${res.resource_id}`" class="link">
-                    <strong>{{ res.name }}</strong>
-                  </router-link>
-                </div>
-                <div class="row" style="gap: 6px; align-items: center">
-                  <span class="reuse-pill">已用 {{ res.reuse_count }} 次</span>
-                  <button
-                    v-if="can('workflow:manage')"
-                    class="small-btn"
-                    @click="unbindResource(res.resource_id)"
-                  >
-                    移出
-                  </button>
-                </div>
-              </div>
-              <p class="muted small" style="margin: 4px 0 0">
-                <span v-if="res.source_project_name">来自项目：{{ res.source_project_name }} · </span>
-                <span v-if="res.note">{{ res.note }}</span>
-              </p>
-            </div>
+            <p v-if="res.note" class="muted small" style="margin: 4px 0 0">{{ res.note }}</p>
           </div>
         </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.standard-flow {
+.std-flow {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
-.page-head {
+.top-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.create-box {
-  border-color: var(--accent);
-}
-.create-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.4fr;
   gap: 12px;
+  flex-wrap: wrap;
 }
-@media (max-width: 720px) {
-  .create-grid {
-    grid-template-columns: 1fr;
-  }
-}
-.pipeline-card {
-  padding: 14px 16px;
-}
-.pipeline-head {
-  margin-bottom: 10px;
-}
-.pipeline-steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-@media (max-width: 960px) {
-  .pipeline-steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.pipe-step {
+.top-left {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 6px;
-  width: 100%;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.proj-select {
+  width: auto;
+  min-width: 240px;
+  max-width: 420px;
+  font-weight: 600;
+}
+.create-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
   padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-2);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease;
-}
-.pipe-step:hover {
-  border-color: var(--border-strong);
-  background: var(--surface-1);
-}
-.pipe-step.active {
   border-color: var(--accent);
-  background: var(--accent-soft);
 }
-.pipe-step-top {
+.stepper-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+}
+.stepper-steps {
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
+  flex-wrap: wrap;
 }
-.pipe-num {
-  width: 20px;
-  height: 20px;
+.step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.step-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-1);
+}
+.step-pill.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.step-idx {
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--surface-3);
-  color: var(--text-1);
+  color: var(--text-2);
   font-size: 11px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
 }
-.pipe-step.active .pipe-num {
+.step-pill.active .step-idx {
   background: var(--accent);
   color: var(--accent-fg);
 }
-.pipe-title {
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--text-1);
-  white-space: nowrap;
-}
-.pipe-step.active .pipe-title {
-  color: var(--accent);
-}
-.pipe-count {
-  margin-left: auto;
+.step-badge {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-1);
   font-size: 11px;
   color: var(--text-3);
+}
+.step-arrow {
+  color: var(--text-3);
+  font-size: 12px;
+  user-select: none;
+}
+.mode-switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+.mode-btn {
+  padding: 4px 10px;
+  border-radius: calc(var(--radius-sm) - 2px);
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
   white-space: nowrap;
 }
-.pipe-desc {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-2);
-  white-space: normal;
-  text-align: left;
+.mode-btn.active {
+  background: var(--accent);
+  color: var(--accent-fg);
 }
-.layout {
-  display: grid;
-  grid-template-columns: 270px 1fr;
-  gap: 14px;
-  align-items: start;
+.empty-cta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
 }
-@media (max-width: 960px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
+.upstream-prd {
+  border-color: var(--ok);
+  padding: 9px 14px;
+}
+.upstream-prd summary {
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.upstream-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upstream-prd-body {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  max-height: 360px;
+  overflow-y: auto;
 }
 .grid-2 {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
   gap: 12px;
 }
-@media (max-width: 1080px) {
+@media (max-width: 960px) {
   .grid-2 {
     grid-template-columns: 1fr;
   }
 }
-.empty-proj {
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  border: 1px dashed var(--border-strong);
-}
-.proj-item {
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-2);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  margin-bottom: 8px;
-  cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease;
-}
-.proj-item:hover {
-  border-color: var(--border-strong);
-}
-.proj-item.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.proj-title-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-}
-.stage-tag {
-  font-size: 11px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-2);
-  white-space: nowrap;
-}
 .hit-card,
 .pool-item {
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
-  margin-bottom: 8px;
+  margin-top: 8px;
   background: var(--surface-2);
 }
 .hit-top-row {
@@ -681,12 +706,12 @@ onMounted(() => void loadAll());
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin-top: 6px;
+  margin-top: 5px;
 }
 .deposit-box {
   background: var(--surface-2);
-  padding: 12px;
-  border-radius: var(--radius-md);
+  padding: 10px;
+  border-radius: var(--radius-sm);
   border: 1px dashed var(--border-strong);
 }
 .kind-pill {
@@ -723,17 +748,12 @@ onMounted(() => void loadAll());
   font-size: 11px;
   font-weight: 600;
 }
-.small-btn {
-  padding: 4px 10px;
-  font-size: 12px;
-  white-space: nowrap;
-}
 .notice {
   background: var(--ok-soft);
   color: var(--ok);
-  padding: 8px 12px;
+  padding: 6px 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(46, 125, 86, 0.3);
+  font-size: 12.5px;
   margin: 0;
 }
 .link {
@@ -742,6 +762,11 @@ onMounted(() => void loadAll());
 }
 .link:hover {
   text-decoration: underline;
+}
+.small-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 .small {
   font-size: 12.5px;
