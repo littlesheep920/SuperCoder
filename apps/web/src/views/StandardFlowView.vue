@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { api } from "../api/client";
 import type {
   DesignDocument,
@@ -21,6 +21,7 @@ import TestWorkbench from "../components/TestWorkbench.vue";
 import { useCapabilities } from "../composables/useCapabilities";
 import { formatDateTime } from "../utils/time";
 
+const route = useRoute();
 const router = useRouter();
 const { can } = useCapabilities();
 
@@ -100,6 +101,15 @@ async function loadAll() {
 
     if (!selectedStageId.value && standardFlow.value?.stages.length) {
       selectedStageId.value = standardFlow.value.stages[0].stage_id;
+    }
+
+    const queryProj = typeof route.query.project_id === "string" ? route.query.project_id : "";
+    if (queryProj) {
+      const matched = projRes.items.find((p) => p.project_id === queryProj);
+      if (matched) {
+        await openProject(matched.project_id);
+        return;
+      }
     }
 
     if (selectedProject.value) {

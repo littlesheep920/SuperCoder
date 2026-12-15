@@ -16,7 +16,9 @@ const router = useRouter();
 const { can } = useCapabilities();
 
 const templates = ref<WorkflowTemplateItem[]>([]);
+const builtinTemplateId = ref<string>("");
 const projects = ref<ProjectInstanceItem[]>([]);
+const scopeFilter = ref<"all" | "builtin" | "custom">("all");
 const selectedProject = ref<ProjectInstanceItem | null>(null);
 const stagePool = ref<StageDepositedResource[]>([]);
 const publishedResources = ref<ResourceSummary[]>([]);
@@ -47,15 +49,39 @@ const currentStage = computed(
   () => activeStages.value.find((s) => s.stage_id === selectedProject.value?.current_stage_id) ?? activeStages.value[0] ?? null,
 );
 
+function isBuiltinProject(p: ProjectInstanceItem | null | undefined): boolean {
+  if (!p) return false;
+  if (builtinTemplateId.value && p.template_id === builtinTemplateId.value) return true;
+  return p.template?.category === "builtin_fixed" || p.template_name === "标准研发流程";
+}
+
+const filteredProjects = computed(() => {
+  if (scopeFilter.value === "builtin") return projects.value.filter((p) => isBuiltinProject(p));
+  if (scopeFilter.value === "custom") return projects.value.filter((p) => !isBuiltinProject(p));
+  return projects.value;
+});
+
+const builtinCount = computed(() => projects.value.filter((p) => isBuiltinProject(p)).length);
+const customCount = computed(() => projects.value.filter((p) => !isBuiltinProject(p)).length);
+
+function goStandardFlow(projectId: string) {
+  void router.push({ path: "/standard-flow", query: { project_id: projectId } });
+}
+
 async function loadAll() {
   error.value = "";
   try {
-    const [tplRes, projRes, resRes] = await Promise.all([
+    const [builtinRes, tplRes, projRes, resRes] = await Promise.all([
+      api.listWorkflowTemplates({ category: "builtin_fixed" }),
       api.listWorkflowTemplates(),
-      api.listProjects({ scope: "custom" }),
+      api.listProjects({ scope: "all" }),
       api.listResources({ status: "published", limit: "100" }),
     ]);
-    templates.value = tplRes.items;
+    const builtinTpl = builtinRes.items[0] ?? null;
+    builtinTemplateId.value = builtinTpl?.template_id ?? "";
+    templates.value = builtinTpl
+      ? [builtinTpl, ...tplRes.items.filter((t) => t.template_id !== builtinTpl.template_id)]
+      : tplRes.items;
     projects.value = projRes.items;
     publishedResources.value = resRes.items;
 
@@ -63,8 +89,8 @@ async function loadAll() {
     if (queryTpl) {
       formTemplateId.value = queryTpl;
       showCreate.value = true;
-    } else if (!formTemplateId.value && tplRes.items.length) {
-      formTemplateId.value = tplRes.items[0].template_id;
+    } else if (!formTemplateId.value && templates.value.length) {
+      formTemplateId.value = templates.value[0].template_id;
     }
 
     if (selectedProject.value) {
@@ -74,7 +100,9 @@ async function loadAll() {
         return;
       }
     }
-    if (projRes.items.length) {
+    if (filteredProjects.value.length) {
+      await openProject(filteredProjects.value[0].project_id);
+    } else if (projRes.items.length) {
       await openProject(projRes.items[0].project_id);
     }
   } catch (e) {
@@ -229,7 +257,7 @@ onMounted(() => void loadAll());
       <div>
         <h2 style="margin: 0">项目管理</h2>
         <p class="muted small" style="margin: 4px 0 0">
-          管理基于自定义「工作流模板」创建的项目；在每个阶段查找、导出或添加好用资源（固定四阶段项目请在左侧「标准研发流程」中管理）。
+          统一查看和管理全部项目（包含「标准研发流程」与自定义「工作流模板」项目），可切换阶段、复用资源或一键进入标准流程 AI 工作台。
         </p>
       </div>
       <button v-if="can('workflow:manage')" class="primary" @click="showCreate = !showCreate">
@@ -269,30 +297,79 @@ onMounted(() => void loadAll());
     <div class="layout">
       <!-- Left: Project list -->
       <div class="card">
-        <h3>进行中项目（{{ projects.length }}）</h3>
-        <p v-if="projects.length === 0" class="muted small">
-          还没有项目实例。先在「工作流模板」建好模板，再点击右上角「+ 新建项目」。
+        <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 8px">
+          <h3 style="margin: 0">全部项目（{{ filteredProjects.length }}）</h3>
+        </div>
+        <div class="scope-tabs">
+          <button
+            type="button"
+            :class="['scope-pill', scopeFilter === 'all' ? 'active' : '']"
+            @click="scopeFilter = 'all'"
+          >
+            全部 ({{ projects.length }})
+          </button>
+          <button
+            type="button"
+            :class="['scope-pill', scopeFilter === 'builtin' ? 'active' : '']"
+            @click="scopeFilter = 'builtin'"
+          >
+            标准流程 ({{ builtinCount }})
+          </button>
+          <button
+            type="button"
+            :class="['scope-pill', scopeFilter === 'custom' ? 'active' : '']"
+            @click="scopeFilter = 'custom'"
+          >
+            自定义 ({{ customCount }})
+          </button>
+        </div>
+        <p v-if="filteredProjects.length === 0" class="muted small">
+          当前分类下暂无项目，可点击右上角「+ 新建项目」。
         </p>
         <div
-          v-for="p in projects"
+          v-for="p in filteredProjects"
           :key="p.project_id"
           :class="['proj-item', selectedProject?.project_id === p.project_id ? 'active' : '']"
           @click="openProject(p.project_id)"
         >
-          <strong>{{ p.name }}</strong>
-          <p class="muted small" style="margin: 3px 0">模板：{{ p.template_name }}</p>
-          <span class="muted small">状态：{{ p.status }} · 创建人 {{ p.created_by }}</span>
+          <div class="row" style="justify-content: space-between; gap: 6px; align-items: flex-start">
+            <strong style="word-break: break-word">{{ p.name }}</strong>
+            <span v-if="p.status === 'completed'" class="score-pill">已结项</span>
+          </div>
+          <div class="row" style="gap: 6px; flex-wrap: wrap; margin: 4px 0">
+            <span :class="['kind-pill', isBuiltinProject(p) ? 'builtin-tag' : '']">
+              {{ isBuiltinProject(p) ? "标准研发流程" : p.template_name }}
+            </span>
+          </div>
+          <span class="muted small">
+            状态：{{ p.status === "completed" ? "已完成" : p.status === "archived" ? "已归档" : "进行中" }} · 创建人 {{ p.created_by }}
+          </span>
         </div>
       </div>
 
       <!-- Right: Active project stage workspace -->
       <div v-if="selectedProject" class="right-col">
         <div class="card">
-          <h3 style="margin: 0">{{ selectedProject.name }}</h3>
-          <p class="muted small" style="margin: 4px 0">
-            套用模板：<strong>{{ selectedProject.template_name }}</strong>
-            <span v-if="selectedProject.description"> · {{ selectedProject.description }}</span>
-          </p>
+          <div class="row" style="justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap">
+            <div>
+              <div class="row" style="gap: 8px; flex-wrap: wrap">
+                <h3 style="margin: 0">{{ selectedProject.name }}</h3>
+                <span v-if="selectedProject.status === 'completed'" class="score-pill">已结项</span>
+              </div>
+              <p class="muted small" style="margin: 4px 0">
+                套用模板：<strong>{{ selectedProject.template_name }}</strong>
+                <span v-if="selectedProject.description"> · {{ selectedProject.description }}</span>
+              </p>
+            </div>
+            <button
+              v-if="isBuiltinProject(selectedProject)"
+              type="button"
+              class="primary small-btn"
+              @click="goStandardFlow(selectedProject.project_id)"
+            >
+              进入标准研发 AI 工作台 →
+            </button>
+          </div>
 
           <!-- Stage progress bar -->
           <div class="stage-bar">
@@ -564,6 +641,30 @@ onMounted(() => void loadAll());
 }
 .small {
   font-size: 12.5px;
+}
+.scope-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.scope-pill {
+  padding: 3px 9px;
+  font-size: 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.scope-pill.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.builtin-tag {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 @media (max-width: 1240px) {
   .grid-2 {
