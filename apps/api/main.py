@@ -29,6 +29,7 @@ from .routers import (
     search,
     stage_workflows,
     system,
+    test_assistant,
     verification,
     versions,
 )
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app.include_router(requirement_assistant.router, prefix=prefix)
     app.include_router(design_assistant.router, prefix=prefix)
     app.include_router(dev_assistant.router, prefix=prefix)
+    app.include_router(test_assistant.router, prefix=prefix)
     app.include_router(workflows.router, prefix=prefix)
     return app
 

@@ -33,6 +33,7 @@ import type {
   StageDepositedResource,
   StageReuseEvent,
   StageSearchHit,
+  TestWorkspace,
   VerificationRun,
   WorkflowDefinition,
   WorkflowTemplateItem,
@@ -850,6 +851,111 @@ export const api = {
 
   chatDevAssistant: (projectId: string, body: { message: string }) =>
     request<DevWorkspace>(`/projects/${projectId}/dev/chat`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  // --- Stage-4 Integration Testing Report Agent Workbench ----------------
+
+  getTestWorkspace: (projectId: string) =>
+    request<TestWorkspace>(`/projects/${projectId}/testing/workspace`),
+
+  parseTestFile: (
+    projectId: string,
+    body: { filename: string; content_base64: string },
+  ) =>
+    request<{ filename: string; char_count: number; content: string }>(
+      `/projects/${projectId}/testing/parse-file`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+
+  saveTestInput: (
+    projectId: string,
+    body: {
+      raw_test_input?: string;
+      environment_notes?: string;
+      attachments?: RequirementAttachment[];
+      selected_resource_ids?: string[];
+      selected_history_doc_ids?: string[];
+    },
+  ) =>
+    request<TestWorkspace>(`/projects/${projectId}/testing/input`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  analyzeTestResults: (
+    projectId: string,
+    body: {
+      raw_test_input?: string;
+      environment_notes?: string;
+      attachments?: RequirementAttachment[];
+      selected_resource_ids?: string[];
+      selected_history_doc_ids?: string[];
+    },
+  ) =>
+    request<TestWorkspace>(`/projects/${projectId}/testing/analyze`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  saveTestAnswers: (
+    projectId: string,
+    followup_answers: Record<string, RequirementClarificationAnswer>,
+  ) =>
+    request<TestWorkspace>(`/projects/${projectId}/testing/answers`, {
+      method: "PUT",
+      body: JSON.stringify({ followup_answers }),
+    }),
+
+  generateTestReport: (
+    projectId: string,
+    body: {
+      title?: string;
+      verdict_override?: "go" | "conditional_go" | "no_go";
+      extra_instruction?: string;
+      raw_test_input?: string;
+      environment_notes?: string;
+      attachments?: RequirementAttachment[];
+      selected_resource_ids?: string[];
+      selected_history_doc_ids?: string[];
+      followup_answers?: Record<string, RequirementClarificationAnswer>;
+    },
+  ) =>
+    request<TestWorkspace>(`/projects/${projectId}/testing/report`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  saveTestDocument: (
+    projectId: string,
+    body: {
+      title: string;
+      content_markdown: string;
+      verdict?: "go" | "conditional_go" | "no_go";
+      note?: string;
+    },
+  ) =>
+    request<TestWorkspace>(`/projects/${projectId}/testing/documents`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  confirmTestDocument: (
+    projectId: string,
+    docId: string,
+    body: { complete_project?: boolean } = {},
+  ) =>
+    request<TestWorkspace>(
+      `/projects/${projectId}/testing/documents/${docId}/confirm`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+
+  chatTestAssistant: (
+    projectId: string,
+    body: { message: string; current_markdown?: string },
+  ) =>
+    request<TestWorkspace>(`/projects/${projectId}/testing/chat`, {
       method: "POST",
       body: JSON.stringify(body),
     }),

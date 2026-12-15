@@ -183,6 +183,13 @@ async function renderDiagrams() {
         secondaryColor: "#f3efe8",
         tertiaryColor: "#fffdf9",
         lineColor: "#7a6f64",
+        pie1: "#4d7c5d",
+        pie2: "#b85332",
+        pie3: "#c98a3c",
+        pie4: "#8f857b",
+        pieStrokeColor: "#fffdf9",
+        pieTitleTextColor: "#1f1b16",
+        pieSectionTextColor: "#ffffff",
         fontFamily: "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
       },
     });

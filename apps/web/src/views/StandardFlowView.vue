@@ -10,12 +10,14 @@ import type {
   ResourceSummary,
   StageDepositedResource,
   StageSearchHit,
+  TestDocument,
   WorkflowTemplateItem,
 } from "../api/types";
 import DesignWorkbench from "../components/DesignWorkbench.vue";
 import DevWorkbench from "../components/DevWorkbench.vue";
 import MarkdownMermaidPreview from "../components/MarkdownMermaidPreview.vue";
 import RequirementWorkbench from "../components/RequirementWorkbench.vue";
+import TestWorkbench from "../components/TestWorkbench.vue";
 import { useCapabilities } from "../composables/useCapabilities";
 import { formatDateTime } from "../utils/time";
 
@@ -49,10 +51,11 @@ const depositNote = ref("");
 const error = ref("");
 const notice = ref("");
 
-// Stage-1 / Stage-2 / Stage-3 view toggle & confirmed upstream deliverable references
+// Stage-1 / Stage-2 / Stage-3 / Stage-4 view toggle & confirmed upstream deliverable references
 const reqViewTab = ref<"workbench" | "resources">("workbench");
 const designViewTab = ref<"workbench" | "resources">("workbench");
 const devViewTab = ref<"workbench" | "resources">("workbench");
+const testViewTab = ref<"workbench" | "resources">("workbench");
 const confirmedReqDoc = ref<RequirementDocument | null>(null);
 const confirmedDesignDoc = ref<DesignDocument | null>(null);
 const upstreamDevWs = ref<DevWorkspace | null>(null);
@@ -142,6 +145,16 @@ function onDesignConfirmed(doc: DesignDocument) {
 
 function onDevUpdated(ws: DevWorkspace) {
   upstreamDevWs.value = ws;
+}
+
+function onTestConfirmed(payload: { doc: TestDocument; projectStatus: string }) {
+  if (selectedProject.value && payload.projectStatus) {
+    selectedProject.value = { ...selectedProject.value, status: payload.projectStatus as ProjectInstanceItem["status"] };
+    const idx = projects.value.findIndex((p) => p.project_id === selectedProject.value?.project_id);
+    if (idx >= 0) {
+      projects.value[idx] = { ...projects.value[idx], status: payload.projectStatus as ProjectInstanceItem["status"] };
+    }
+  }
 }
 
 function exportMarkdownDoc(doc: { title: string; version_no: number; content_markdown: string } | null) {
@@ -339,10 +352,11 @@ onMounted(() => void loadAll());
           @change="openProject(($event.target as HTMLSelectElement).value)"
         >
           <option v-for="p in projects" :key="p.project_id" :value="p.project_id">
-            {{ p.name }}
+            {{ p.name }}{{ p.status === "completed" ? "（已完成）" : "" }}
           </option>
         </select>
         <span v-else class="muted small">暂无项目</span>
+        <span v-if="selectedProject?.status === 'completed'" class="score-pill">已结项</span>
       </div>
       <button v-if="can('workflow:manage')" class="primary" @click="showCreate = !showCreate">
         {{ showCreate ? "取消" : "+ 新建项目" }}
@@ -439,6 +453,23 @@ onMounted(() => void loadAll());
           阶段资源（{{ stagePool.length }}）
         </button>
       </div>
+
+      <div v-else-if="isTestStage && selectedProject" class="mode-switch">
+        <button
+          type="button"
+          :class="['mode-btn', testViewTab === 'workbench' ? 'active' : '']"
+          @click="testViewTab = 'workbench'"
+        >
+          AI 测试工作台
+        </button>
+        <button
+          type="button"
+          :class="['mode-btn', testViewTab === 'resources' ? 'active' : '']"
+          @click="testViewTab = 'resources'"
+        >
+          阶段资源（{{ stagePool.length }}）
+        </button>
+      </div>
     </div>
 
     <!-- Main workspace (100% full width — no left project sidebar) -->
@@ -457,9 +488,9 @@ onMounted(() => void loadAll());
         @confirmed="onDesignConfirmed"
       />
 
-      <!-- Empty project prompt on Stage 1, 2 or 3 -->
+      <!-- Empty project prompt on any stage when no project exists -->
       <div
-        v-else-if="(isRequirementsStage || isDesignStage || isDevStage) && !selectedProject"
+        v-else-if="(isRequirementsStage || isDesignStage || isDevStage || isTestStage) && !selectedProject"
         class="card empty-cta"
       >
         <span class="muted">先新建一个项目即可进入 AI 工作台</span>
@@ -532,14 +563,22 @@ onMounted(() => void loadAll());
         @updated="onDevUpdated"
       />
 
+      <!-- Stage 4: AI Integration Testing Report Workbench -->
+      <TestWorkbench
+        v-if="isTestStage && selectedProject && testViewTab === 'workbench'"
+        :project-id="selectedProject.project_id"
+        @confirmed="onTestConfirmed"
+      />
+
       <!-- Stage resource search & management -->
       <div
         v-if="
-          (!isRequirementsStage && !isDesignStage && !isDevStage) ||
+          (!isRequirementsStage && !isDesignStage && !isDevStage && !isTestStage) ||
           !selectedProject ||
           (isRequirementsStage && reqViewTab === 'resources') ||
           (isDesignStage && designViewTab === 'resources') ||
-          (isDevStage && devViewTab === 'resources')
+          (isDevStage && devViewTab === 'resources') ||
+          (isTestStage && testViewTab === 'resources')
         "
         class="grid-2"
       >

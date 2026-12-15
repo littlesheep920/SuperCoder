@@ -914,3 +914,104 @@ export interface DevWorkspace {
     version: string;
   };
 }
+
+// --- Stage-4 Integration Testing Report Agent Workbench -----------------
+
+export type TestVerdict = "go" | "conditional_go" | "no_go" | "pending";
+export type TestCoverageStatus = "passed" | "failed" | "partial" | "not_tested";
+
+export interface TestCoverageItem {
+  id: string;
+  item: string;
+  source: string;
+  status: TestCoverageStatus;
+  evidence: string;
+  note: string;
+}
+
+export interface TestDefectItem {
+  id: string;
+  severity: "P0" | "P1" | "P2";
+  title: string;
+  detail: string;
+  suggestion: string;
+}
+
+export interface TestFollowupItem {
+  id: string;
+  topic: string;
+  question: string;
+  default_note: string;
+  severity: "high" | "medium" | "low";
+}
+
+export interface TestMetricsSummary {
+  total_items: number;
+  passed: number;
+  failed: number;
+  partial: number;
+  not_tested: number;
+  p0_defects: number;
+  p1_defects: number;
+  p2_defects: number;
+}
+
+export interface TestSession {
+  session_id: string;
+  project_id: string;
+  raw_test_input: string;
+  environment_notes: string;
+  attachments: RequirementAttachment[];
+  selected_resource_ids: string[];
+  selected_history_doc_ids: string[];
+  analysis_summary: string;
+  verdict_recommendation: TestVerdict;
+  coverage_items: TestCoverageItem[];
+  defects: TestDefectItem[];
+  followups: TestFollowupItem[];
+  followup_answers: Record<string, RequirementClarificationAnswer>;
+  last_model_used: string | null;
+  updated_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TestDocument {
+  doc_id: string;
+  project_id: string;
+  project_name: string;
+  version_no: number;
+  title: string;
+  verdict: "go" | "conditional_go" | "no_go";
+  status: "draft" | "confirmed" | "superseded";
+  content_markdown: string;
+  metrics_summary: TestMetricsSummary;
+  source_summary: Record<string, unknown>;
+  note: string;
+  created_by: string;
+  created_at: string;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+}
+
+export interface TestWorkspace {
+  project: ProjectInstanceItem;
+  llm_available: boolean;
+  upstream_summary: {
+    requirement_source: string;
+    requirement_version: number | null;
+    design_source: string;
+    design_version: number | null;
+    dev_done_tasks: number;
+    dev_total_tasks: number;
+    dev_notes_count: number;
+  };
+  metrics: TestMetricsSummary;
+  session: TestSession;
+  available_stage_resources: RequirementStageResourceOption[];
+  available_history_docs: RequirementHistoryCandidate[];
+  documents: TestDocument[];
+  confirmed_document: TestDocument | null;
+  messages: RequirementChatMessage[];
+  latest_document?: TestDocument;
+}

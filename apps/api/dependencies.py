@@ -28,6 +28,7 @@ from .application.stage_workflow_service import StageWorkflowService
 from .application.design_assistant import DesignAssistantService
 from .application.dev_assistant import DevAssistantService
 from .application.requirement_assistant import RequirementAssistantService
+from .application.test_assistant import TestAssistantService
 from .application.verification_service import VerificationService
 from .repositories.sql_design_assistant import (
     DesignAssistantRepository,
@@ -38,6 +39,11 @@ from .repositories.sql_dev_assistant import (
     DevAssistantRepository,
     MemoryDevAssistantRepository,
     SqlDevAssistantRepository,
+)
+from .repositories.sql_test_assistant import (
+    MemoryTestAssistantRepository,
+    SqlTestAssistantRepository,
+    TestAssistantRepository,
 )
 from .repositories.sql_requirement_assistant import (
     MemoryRequirementAssistantRepository,
@@ -146,6 +152,8 @@ class Container:
     design_assistant: DesignAssistantService | None = None
     dev_assistant_repo: DevAssistantRepository | None = None
     dev_assistant: DevAssistantService | None = None
+    test_assistant_repo: TestAssistantRepository | None = None
+    test_assistant: TestAssistantService | None = None
     mysql_engine: object = None
 
 
@@ -283,6 +291,21 @@ def build_container(settings: Settings | None = None) -> Container:
         git=git,
         llm=llm,
     )
+    test_assistant_repo: TestAssistantRepository = (
+        SqlTestAssistantRepository(uow_factory._sessionmaker)  # type: ignore[attr-defined]
+        if settings.mysql.enabled and hasattr(uow_factory, "_sessionmaker")
+        else MemoryTestAssistantRepository()
+    )
+    test_assistant = TestAssistantService(
+        uow_factory=uow_factory,
+        stage_workflow_repo=stage_workflow_repo,
+        requirement_repo=requirement_assistant_repo,
+        design_repo=design_assistant_repo,
+        dev_repo=dev_assistant_repo,
+        repo=test_assistant_repo,
+        git=git,
+        llm=llm,
+    )
     container.search._verification_repo = verification_repo
     container.search._stage_workflow_repo = stage_workflow_repo
     return replace(
@@ -299,6 +322,8 @@ def build_container(settings: Settings | None = None) -> Container:
         design_assistant=design_assistant,
         dev_assistant_repo=dev_assistant_repo,
         dev_assistant=dev_assistant,
+        test_assistant_repo=test_assistant_repo,
+        test_assistant=test_assistant,
         draft_comparer=DraftComparer(uow_factory),
         draft_commit=draft_commit_svc,
         version_editor=(
