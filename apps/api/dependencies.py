@@ -26,12 +26,18 @@ from .application.snapshots import SnapshotService
 from .application.versions import VersionQueryService
 from .application.stage_workflow_service import StageWorkflowService
 from .application.design_assistant import DesignAssistantService
+from .application.dev_assistant import DevAssistantService
 from .application.requirement_assistant import RequirementAssistantService
 from .application.verification_service import VerificationService
 from .repositories.sql_design_assistant import (
     DesignAssistantRepository,
     MemoryDesignAssistantRepository,
     SqlDesignAssistantRepository,
+)
+from .repositories.sql_dev_assistant import (
+    DevAssistantRepository,
+    MemoryDevAssistantRepository,
+    SqlDevAssistantRepository,
 )
 from .repositories.sql_requirement_assistant import (
     MemoryRequirementAssistantRepository,
@@ -138,6 +144,8 @@ class Container:
     requirement_assistant: RequirementAssistantService | None = None
     design_assistant_repo: DesignAssistantRepository | None = None
     design_assistant: DesignAssistantService | None = None
+    dev_assistant_repo: DevAssistantRepository | None = None
+    dev_assistant: DevAssistantService | None = None
     mysql_engine: object = None
 
 
@@ -251,6 +259,30 @@ def build_container(settings: Settings | None = None) -> Container:
         git=git,
         llm=llm,
     )
+    draft_commit_svc = (
+        None
+        if settings.git.read_only or not settings.mysql.enabled
+        else DraftCommitService(
+            git,
+            ResourceCommandService(uow_factory, snapshots),
+            settings.git.repository_root,
+        )
+    )
+    dev_assistant_repo: DevAssistantRepository = (
+        SqlDevAssistantRepository(uow_factory._sessionmaker)  # type: ignore[attr-defined]
+        if settings.mysql.enabled and hasattr(uow_factory, "_sessionmaker")
+        else MemoryDevAssistantRepository()
+    )
+    dev_assistant = DevAssistantService(
+        uow_factory=uow_factory,
+        stage_workflow_repo=stage_workflow_repo,
+        requirement_repo=requirement_assistant_repo,
+        design_repo=design_assistant_repo,
+        repo=dev_assistant_repo,
+        draft_commit=draft_commit_svc,
+        git=git,
+        llm=llm,
+    )
     container.search._verification_repo = verification_repo
     container.search._stage_workflow_repo = stage_workflow_repo
     return replace(
@@ -265,16 +297,10 @@ def build_container(settings: Settings | None = None) -> Container:
         requirement_assistant=requirement_assistant,
         design_assistant_repo=design_assistant_repo,
         design_assistant=design_assistant,
+        dev_assistant_repo=dev_assistant_repo,
+        dev_assistant=dev_assistant,
         draft_comparer=DraftComparer(uow_factory),
-        draft_commit=(
-            None
-            if settings.git.read_only or not settings.mysql.enabled
-            else DraftCommitService(
-                git,
-                ResourceCommandService(uow_factory, snapshots),
-                settings.git.repository_root,
-            )
-        ),
+        draft_commit=draft_commit_svc,
         version_editor=(
             None
             if settings.git.read_only or not settings.mysql.enabled

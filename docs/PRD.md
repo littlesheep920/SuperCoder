@@ -76,13 +76,14 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 - **阶段资源关联（`stage_resource_binding`）**：将已发布资源关联到某流程的特定阶段，并记录来源项目、适用说明与添加人。
 - **阶段使用记录（`stage_reuse_event`）**：记录工程师在某项目某阶段导出/使用资源的行为与反馈（`adopted` / `helpful` / `needs_work`），驱动阶段推荐排序与使用次数统计。
 
-### 4.4 数据库表结构（共 34 张表）
+### 4.4 数据库表结构（共 36 张表）
 
 - **基础资源与治理表（`0001_stage0_contract.sql`，16 张）**：`resource`、`resource_version`、`resource_tag`、`resource_category`、`resource_runtime`、`resource_dependency`、`resource_review`、`workflow_definition`、`workflow_run`、`job`、`job_event`、`resource_usage`、`resource_index_status`、`resource_duplicate_candidate`、`resource_evaluation`、`audit_log`。
 - **身份与授权投影表（`0002_stage1_extensions.sql`，6 张）**：`user_identity_projection`、`team_identity_projection`、`team_membership_projection`、`role_capability_projection`、`resource_permission`、`authorization_grant_projection`。
 - **自动测试与阶段协作表（`0003_stage_reuse_and_verification.sql`，6 张）**：`resource_verification_run`、`workflow_template`、`workflow_stage`、`project_instance`、`stage_resource_binding`、`stage_reuse_event`。
 - **AI 需求分析工作台表（`0004_requirement_assistant.sql`，3 张）**：`project_requirement_session`、`project_requirement_document`、`project_requirement_message`。
 - **AI 系统设计工作台表（`0005_design_assistant.sql`，3 张）**：`project_design_session`、`project_design_document`、`project_design_message`。
+- **AI 开发协同工作台表（`0006_dev_assistant.sql`，2 张）**：`project_dev_session`、`project_dev_message`。
 
 ---
 
@@ -94,7 +95,7 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 
 | 导航分组 | 页面名称 | 路由 | 核心能力 |
 | --- | --- | --- | --- |
-| 工作流 | 标准研发流程 | `/standard-flow` | 固定 4 阶段单行进度条、免选模板一键新建项目；阶段 1 内置「AI 需求工作台」（需求诊断、边界澄清、初稿生成、侧边对话与定稿沉淀）；阶段 2 内置「AI 设计工作台」（自动承接阶段 1 需求或直接粘贴/导入文档、关键技术选型拍板、生成含实时 Mermaid SVG 图表的系统设计文档、AI 需求覆盖核对与 P0/P1/P2 评审及一键修订、侧边对话与定稿沉淀）；阶段 3/4 顶部可折叠展开上游需求定稿与系统设计定稿（含 Mermaid 图表预览与 `.md` 导出） |
+| 工作流 | 标准研发流程 | `/standard-flow` | 固定 4 阶段单行进度条、免选模板一键新建项目；阶段 1 内置「AI 需求工作台」（需求诊断、边界澄清、初稿生成、侧边对话与定稿沉淀）；阶段 2 内置「AI 设计工作台」（自动承接阶段 1 需求或直接粘贴/导入文档、关键技术选型拍板、生成含实时 Mermaid SVG 图表的系统设计文档、AI 需求覆盖核对与 P0/P1/P2 评审及一键修订、侧边对话与定稿沉淀）；阶段 3 内置「AI 开发工作台」（AI 拆解可编辑进度对照表、按任务精准裁剪并缓存给外部编码 Agent 的执行指令、开发踩坑一键提炼为平台资源草稿及侧边对话）；阶段 4 顶部可折叠展开上游需求定稿、系统设计定稿与开发进度备注 |
 | 工作流 | 工作流模板 | `/workflows` | 浏览与新建自定义工作流模板、增删改阶段顺序、查看并管理各阶段关联资源、一键用该模板建项目 |
 | 工作流 | 项目管理 | `/projects` | 专门管理基于自定义模板创建的项目（与标准研发流程项目分离），推进阶段、搜索并导出本阶段资源、向当前阶段添加资源 |
 | 资源库 | 搜索资源 | `/discovery` | 三栏混合检索台：左侧类型/标签/运行时筛选、中间排序结果列表与高亮、右侧打分依据与详情预览 |
@@ -166,7 +167,7 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 
 ## 8. 接口与集成
 
-- **REST API（`/v1/*`）**：后端共实现 **77 个路由**，覆盖 OpenAPI 冻结契约中的 **43 个操作**（`apps/api/openapi.stage0.yaml`），以及阶段工作流（14 路由）、AI 需求分析工作台（9 路由）、AI 系统设计工作台（11 路由）、自动测试（2 路由）、阶段检索（1 路由）、AI 草稿与提交（3 路由）、导出（2 路由）及契约外运行态探针端点（`/health`、`/ready`、`/auth/me`）。
+- **REST API（`/v1/*`）**：后端共实现 **86 个路由**，覆盖 OpenAPI 冻结契约中的 **43 个操作**（`apps/api/openapi.stage0.yaml`），以及阶段工作流（14 路由）、AI 需求分析工作台（9 路由）、AI 系统设计工作台（11 路由）、AI 开发协同工作台（9 路由）、自动测试（2 路由）、阶段检索（1 路由）、AI 草稿与提交（3 路由）、导出（2 路由）及契约外运行态探针端点（`/health`、`/ready`、`/auth/me`）。
 - **外部模型与检索服务**：通过 `.env` 配置 OpenAI 兼容接口（当前实测接入 DeepSeek `deepseek-chat` 与 SiliconFlow `Qwen/Qwen3-Embedding-0.6B` / `BAAI/bge-reranker-v2-m3`），所有外部调用支持超时保护与安全降级。
 - **本地开发与 CI 门禁**：仓库配置 `.githooks/pre-commit`，提交前自动执行 Stage 0 校验（含明文密钥扫描、Schema 与契约检查）、Stage 1 校验与 `docker compose config` 检查。
 
@@ -188,7 +189,7 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 
 | 服务 | 技术栈 | 端口 / 职责 |
 | --- | --- | --- |
-| `mysql` | MySQL 8.0 | `3306`，持久化全部 34 张业务、治理、测试、工作流与 AI 工作台表 |
+| `mysql` | MySQL 8.0 | `3306`，持久化全部 36 张业务、治理、测试、工作流与 AI 工作台表 |
 | `api` | Python 3.12 + FastAPI + SQLAlchemy | `8000`，提供全部 `/v1/*` REST API、自动测试执行、混合检索与受管 Git 写入 |
 | `worker` | Python 3.12 后台进程 | 异步消费 `job` 队列并写入 `job_event` |
 | `web` | Vue 3 + Vite 构建 + Nginx 1.27 | `5173`，托管静态前端并将 `/v1/*` 反向代理至 `api:8000` |
@@ -197,9 +198,9 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 
 | 组件 | 状态 | 当前说明 |
 | --- | --- | --- |
-| MySQL 8.0 | 已实现并验证 | 主持久化存储，承载 0001～0005 全部 34 张表 |
+| MySQL 8.0 | 已实现并验证 | 主持久化存储，承载 0001～0006 全部 36 张表 |
 | 受管 Git 仓库 | 已实现并验证 | 存储资源清单、正文、测试样例与多附件 |
-| DeepSeek LLM | 已实现并验证 | 驱动自动测试执行与评分、AI 上传草稿生成、AI 找资源推荐、阶段 1 需求分析工作台与阶段 2 系统设计工作台 |
+| DeepSeek LLM | 已实现并验证 | 驱动自动测试执行与评分、AI 上传草稿生成、AI 找资源推荐、阶段 1 需求分析工作台、阶段 2 系统设计工作台与阶段 3 开发协同工作台 |
 | SiliconFlow Embedding & Rerank | 已实现并验证 | 驱动 1024 维向量检索与交叉编码器精排 |
 | Qdrant | 未实现 | 当前向量索引在内存/本地计算，代码库未引入 Qdrant 客户端 |
 | Redis | 未实现 | 当前任务队列与状态均直接由 MySQL 承载，代码库未引入 Redis 客户端 |
@@ -214,7 +215,7 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 | --- | --- | --- |
 | 资源上传（手动多文件表单 + AI 读文件上传） | 已实现并验证 | 支持 6 类资源、多附件、测试样例导入、自动算 SHA-256 与落盘入库 |
 | 自动测试门禁（Python 沙盒 + LLM-as-a-Judge） | 已实现并验证 | 实测打分、4 维报告持久化、通过后支持作者本人快速发布 |
-| 标准研发流程（固定 4 阶段 + AI 需求/设计工作台） | 已实现并验证 | 内置 `需求分析 → 系统设计 → 开发实现 → 集成测试`，免选模板直接建项目；阶段 1 嵌入「需求诊断、边界澄清、初稿生成与侧边对话」工作台；阶段 2 嵌入「上游需求承接/独立导入、关键选型拍板、Mermaid SVG 实时图表预览、P0/P1/P2 设计评审及一键修订」工作台；两阶段定稿均自动沉淀为跨项目历史参考并在下游阶段展开查阅 |
+| 标准研发流程（固定 4 阶段 + AI 需求/设计/开发工作台） | 已实现并验证 | 内置 `需求分析 → 系统设计 → 开发实现 → 集成测试`，免选模板直接建项目；阶段 1 嵌入需求诊断、边界澄清与初稿工作台；阶段 2 嵌入关键选型、Mermaid SVG 实时图表预览、P0/P1/P2 评审与一键修订工作台；阶段 3 嵌入可编辑开发进度对照表、按任务裁剪并缓存的外部 Agent 执行指令以及踩坑一键提炼平台资源草稿工作台；各阶段产物均自动流转供下游查阅 |
 | 工作流（自定义模板与项目管理） | 已实现并验证 | 自由增删改阶段、阶段关联资源、跨项目导出复用与使用次数统计 |
 | 混合检索与阶段优先推荐 | 已实现并验证 | BM25 + 向量 + 重排 + 阶段/评测/使用加权，支持降级回退 |
 | 能力发现 Agent（AI 找资源） | 已实现并验证 | 基于真实已发布候选输出带证据推荐与可审计拒答 |
@@ -225,5 +226,5 @@ SuperCoder 是一个面向研发团队的 **AI 研发资源管理、自动测试
 ### 11.2 契约覆盖汇总
 
 - OpenAPI 冻结契约（`apps/api/openapi.stage0.yaml`）：**43 个操作**（均已实现）
-- 当前 API 路由总数：**77 个路由**（含冻结契约及扩展工作流/需求助手/设计助手/测试/上传/导出路由）
+- 当前 API 路由总数：**86 个路由**（含冻结契约及扩展工作流/需求助手/设计助手/开发助手/测试/上传/导出路由）
 - 契约外基础探针端点：`/health`、`/ready`、`/auth/me`

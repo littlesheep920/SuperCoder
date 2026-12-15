@@ -828,3 +828,89 @@ export interface DesignWorkspace {
   messages: RequirementChatMessage[];
   latest_document?: DesignDocument;
 }
+
+// --- Stage-3 Development Implementation AI Workbench --------------------
+
+export type DevTaskStatus = "todo" | "in_progress" | "done" | "skipped";
+
+export interface DevTaskItem {
+  id: string;
+  module: string;
+  title: string;
+  description: string;
+  design_ref: string;
+  dod: string;
+  priority: "P0" | "P1" | "P2";
+  status: DevTaskStatus;
+  notes: string;
+  agent_brief: string;
+  agent_brief_updated_at: string | null;
+}
+
+export interface DevExtractedAsset {
+  id: string;
+  kind: "skill" | "prompt" | "tool";
+  slug: string;
+  name: string;
+  description: string;
+  tags: string[];
+  entrypoint: string;
+  body: string;
+  eval_cases: Array<Record<string, unknown>>;
+  source_rationale: string;
+  created_resource_id: string | null;
+}
+
+export interface DevProgressStats {
+  total: number;
+  done: number;
+  in_progress: number;
+  todo: number;
+  skipped: number;
+  notes_count: number;
+}
+
+export interface DevChatMessage {
+  message_id: string;
+  project_id: string;
+  role: "user" | "assistant";
+  content: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface DevSession {
+  session_id: string;
+  project_id: string;
+  context_override: string;
+  extra_notes: string;
+  attachments: RequirementAttachment[];
+  selected_resource_ids: string[];
+  plan_summary: string;
+  tasks: DevTaskItem[];
+  extracted_assets: DevExtractedAsset[];
+  last_model_used: string | null;
+  updated_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DevWorkspace {
+  project: ProjectInstanceItem;
+  llm_available: boolean;
+  draft_commit_available: boolean;
+  upstream_requirement: DesignUpstreamRequirement;
+  upstream_design: DesignUpstreamRequirement;
+  progress_stats: DevProgressStats;
+  session: DevSession;
+  available_stage_resources: RequirementStageResourceOption[];
+  messages: DevChatMessage[];
+  task?: DevTaskItem;
+  created_resource?: {
+    resource_id: string;
+    version_id: string;
+    kind: string;
+    slug: string;
+    version: string;
+  };
+}

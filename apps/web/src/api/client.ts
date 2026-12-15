@@ -25,6 +25,8 @@ import type {
   ProjectInstanceItem,
   DesignDecisionSelection,
   DesignWorkspace,
+  DevTaskItem,
+  DevWorkspace,
   RequirementAttachment,
   RequirementClarificationAnswer,
   RequirementWorkspace,
@@ -760,6 +762,94 @@ export const api = {
     body: { message: string; current_markdown?: string },
   ) =>
     request<DesignWorkspace>(`/projects/${projectId}/design/chat`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  // --- Stage-3 Development Implementation AI Workbench -------------------
+
+  getDevWorkspace: (projectId: string) =>
+    request<DevWorkspace>(`/projects/${projectId}/dev/workspace`),
+
+  parseDevFile: (
+    projectId: string,
+    body: { filename: string; content_base64: string },
+  ) =>
+    request<{ filename: string; char_count: number; content: string }>(
+      `/projects/${projectId}/dev/parse-file`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+
+  saveDevInput: (
+    projectId: string,
+    body: {
+      context_override?: string;
+      extra_notes?: string;
+      attachments?: RequirementAttachment[];
+      selected_resource_ids?: string[];
+    },
+  ) =>
+    request<DevWorkspace>(`/projects/${projectId}/dev/input`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  generateDevPlan: (
+    projectId: string,
+    body: {
+      context_override?: string;
+      attachments?: RequirementAttachment[];
+      selected_resource_ids?: string[];
+      extra_instruction?: string;
+    },
+  ) =>
+    request<DevWorkspace>(`/projects/${projectId}/dev/plan`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  saveDevTasks: (projectId: string, tasks: DevTaskItem[]) =>
+    request<DevWorkspace>(`/projects/${projectId}/dev/tasks`, {
+      method: "PUT",
+      body: JSON.stringify({ tasks }),
+    }),
+
+  generateDevTaskBrief: (
+    projectId: string,
+    taskId: string,
+    body: { force_regenerate?: boolean; extra_instruction?: string } = {},
+  ) =>
+    request<DevWorkspace>(`/projects/${projectId}/dev/tasks/${taskId}/brief`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  extractDevAssets: (projectId: string, body: { extra_notes?: string } = {}) =>
+    request<DevWorkspace>(`/projects/${projectId}/dev/extract-assets`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  createDraftFromDevAsset: (
+    projectId: string,
+    assetId: string,
+    body: {
+      kind?: "skill" | "prompt" | "tool";
+      slug?: string;
+      name?: string;
+      description?: string;
+      tags?: string[];
+      body?: string;
+      eval_cases?: Array<Record<string, unknown>>;
+    } = {},
+  ) =>
+    request<DevWorkspace>(`/projects/${projectId}/dev/assets/${assetId}/create-draft`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  chatDevAssistant: (projectId: string, body: { message: string }) =>
+    request<DevWorkspace>(`/projects/${projectId}/dev/chat`, {
       method: "POST",
       body: JSON.stringify(body),
     }),

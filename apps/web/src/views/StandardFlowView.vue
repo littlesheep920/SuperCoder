@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { api } from "../api/client";
 import type {
   DesignDocument,
+  DevWorkspace,
   ProjectInstanceItem,
   RequirementDocument,
   ResourceSummary,
@@ -12,6 +13,7 @@ import type {
   WorkflowTemplateItem,
 } from "../api/types";
 import DesignWorkbench from "../components/DesignWorkbench.vue";
+import DevWorkbench from "../components/DevWorkbench.vue";
 import MarkdownMermaidPreview from "../components/MarkdownMermaidPreview.vue";
 import RequirementWorkbench from "../components/RequirementWorkbench.vue";
 import { useCapabilities } from "../composables/useCapabilities";
@@ -47,11 +49,13 @@ const depositNote = ref("");
 const error = ref("");
 const notice = ref("");
 
-// Stage-1 / Stage-2 view toggle & confirmed upstream deliverable references
+// Stage-1 / Stage-2 / Stage-3 view toggle & confirmed upstream deliverable references
 const reqViewTab = ref<"workbench" | "resources">("workbench");
 const designViewTab = ref<"workbench" | "resources">("workbench");
+const devViewTab = ref<"workbench" | "resources">("workbench");
 const confirmedReqDoc = ref<RequirementDocument | null>(null);
 const confirmedDesignDoc = ref<DesignDocument | null>(null);
+const upstreamDevWs = ref<DevWorkspace | null>(null);
 
 const stages = computed(() => standardFlow.value?.stages ?? []);
 
@@ -71,6 +75,12 @@ const isRequirementsStage = computed(
 );
 const isDesignStage = computed(
   () => activeStage.value?.stage_key === "system-design" || activeStage.value?.ordinal === 2,
+);
+const isDevStage = computed(
+  () => activeStage.value?.stage_key === "development" || activeStage.value?.ordinal === 3,
+);
+const isTestStage = computed(
+  () => activeStage.value?.stage_key === "integration-testing" || activeStage.value?.ordinal === 4,
 );
 
 async function loadAll() {
@@ -102,6 +112,7 @@ async function loadAll() {
       selectedProject.value = null;
       confirmedReqDoc.value = null;
       confirmedDesignDoc.value = null;
+      upstreamDevWs.value = null;
       await loadActiveStageResources();
       await runStageSearch();
     }
@@ -111,12 +122,14 @@ async function loadAll() {
 }
 
 async function loadUpstreamConfirmedDocs(projectId: string) {
-  const [reqRes, desRes] = await Promise.allSettled([
+  const [reqRes, desRes, devRes] = await Promise.allSettled([
     api.getRequirementWorkspace(projectId),
     api.getDesignWorkspace(projectId),
+    api.getDevWorkspace(projectId),
   ]);
   confirmedReqDoc.value = reqRes.status === "fulfilled" ? reqRes.value.confirmed_document : null;
   confirmedDesignDoc.value = desRes.status === "fulfilled" ? desRes.value.confirmed_document : null;
+  upstreamDevWs.value = devRes.status === "fulfilled" ? devRes.value : null;
 }
 
 function onRequirementConfirmed(doc: RequirementDocument) {
@@ -125,6 +138,10 @@ function onRequirementConfirmed(doc: RequirementDocument) {
 
 function onDesignConfirmed(doc: DesignDocument) {
   confirmedDesignDoc.value = doc;
+}
+
+function onDevUpdated(ws: DevWorkspace) {
+  upstreamDevWs.value = ws;
 }
 
 function exportMarkdownDoc(doc: { title: string; version_no: number; content_markdown: string } | null) {
@@ -405,6 +422,23 @@ onMounted(() => void loadAll());
           阶段资源（{{ stagePool.length }}）
         </button>
       </div>
+
+      <div v-else-if="isDevStage && selectedProject" class="mode-switch">
+        <button
+          type="button"
+          :class="['mode-btn', devViewTab === 'workbench' ? 'active' : '']"
+          @click="devViewTab = 'workbench'"
+        >
+          AI 开发工作台
+        </button>
+        <button
+          type="button"
+          :class="['mode-btn', devViewTab === 'resources' ? 'active' : '']"
+          @click="devViewTab = 'resources'"
+        >
+          阶段资源（{{ stagePool.length }}）
+        </button>
+      </div>
     </div>
 
     <!-- Main workspace (100% full width — no left project sidebar) -->
@@ -423,15 +457,18 @@ onMounted(() => void loadAll());
         @confirmed="onDesignConfirmed"
       />
 
-      <!-- Empty project prompt on Stage 1 or 2 -->
-      <div v-else-if="(isRequirementsStage || isDesignStage) && !selectedProject" class="card empty-cta">
+      <!-- Empty project prompt on Stage 1, 2 or 3 -->
+      <div
+        v-else-if="(isRequirementsStage || isDesignStage || isDevStage) && !selectedProject"
+        class="card empty-cta"
+      >
         <span class="muted">先新建一个项目即可进入 AI 工作台</span>
         <button v-if="can('workflow:manage')" class="primary" @click="showCreate = true">
           + 新建项目
         </button>
       </div>
 
-      <!-- Downstream stages (开发实现 / 集成测试): collapsible confirmed upstream PRD & System Design -->
+      <!-- Downstream stages (开发实现 / 集成测试): collapsible confirmed upstream PRD, System Design & Stage 3 Dev Progress -->
       <template v-if="!isRequirementsStage && !isDesignStage && selectedProject">
         <details v-if="confirmedReqDoc" class="card upstream-prd">
           <summary>
@@ -468,15 +505,41 @@ onMounted(() => void loadAll());
             <MarkdownMermaidPreview :markdown="confirmedDesignDoc.content_markdown" />
           </div>
         </details>
+
+        <details
+          v-if="isTestStage && upstreamDevWs && upstreamDevWs.session.tasks.length"
+          class="card upstream-prd"
+        >
+          <summary>
+            <span class="upstream-title">
+              上游开发进度与备注：已完成 <strong>{{ upstreamDevWs.progress_stats.done }}/{{ upstreamDevWs.progress_stats.total }}</strong> 项（含 {{ upstreamDevWs.progress_stats.notes_count }} 条开发备注）
+            </span>
+          </summary>
+          <div class="upstream-dev-list">
+            <div v-for="t in upstreamDevWs.session.tasks" :key="t.id" class="upstream-dev-row">
+              <span class="kind-pill">{{ t.status === "done" ? "已完成" : t.status === "in_progress" ? "进行中" : t.status === "skipped" ? "已跳过" : "待开始" }}</span>
+              <strong>[{{ t.module }}] {{ t.title }}</strong>
+              <span v-if="t.notes" class="muted small"> · 备注：{{ t.notes }}</span>
+            </div>
+          </div>
+        </details>
       </template>
+
+      <!-- Stage 3: AI Development Workbench -->
+      <DevWorkbench
+        v-if="isDevStage && selectedProject && devViewTab === 'workbench'"
+        :project-id="selectedProject.project_id"
+        @updated="onDevUpdated"
+      />
 
       <!-- Stage resource search & management -->
       <div
         v-if="
-          (!isRequirementsStage && !isDesignStage) ||
+          (!isRequirementsStage && !isDesignStage && !isDevStage) ||
           !selectedProject ||
           (isRequirementsStage && reqViewTab === 'resources') ||
-          (isDesignStage && designViewTab === 'resources')
+          (isDesignStage && designViewTab === 'resources') ||
+          (isDevStage && devViewTab === 'resources')
         "
         class="grid-2"
       >
@@ -834,5 +897,18 @@ onMounted(() => void loadAll());
 }
 .small {
   font-size: 12.5px;
+}
+.upstream-dev-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.upstream-dev-row {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 </style>
