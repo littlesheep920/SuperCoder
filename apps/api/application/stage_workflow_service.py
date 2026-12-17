@@ -252,6 +252,8 @@ class StageWorkflowService:
             raise PermissionDeniedError(message="built-in standard workflow cannot be deleted")
         if not is_admin(auth) and existing.created_by != auth.actor.subject_id:
             raise PermissionDeniedError(message="only the template creator or an admin may delete this template")
+        if self._repo.list_projects(template_id=template_id):
+            raise ValidationError(message="请先删除该工作流模板下的关联项目后再删除模板。")
         self._repo.delete_template(template_id)
         self._audit(
             auth=auth,
@@ -380,6 +382,32 @@ class StageWorkflowService:
             request_id=request_id,
         )
         return self.get_project(project_id)
+
+    def delete_project(
+        self,
+        *,
+        auth: AuthContext,
+        project_id: str,
+        correlation_id: str,
+        request_id: str | None = None,
+    ) -> None:
+        if not is_engineer(auth):
+            raise PermissionDeniedError(message="deleting projects requires engineer or admin role")
+        existing = self._repo.get_project(project_id)
+        if existing is None:
+            raise NotFoundError("project not found")
+        if not is_admin(auth) and existing.created_by != auth.actor.subject_id:
+            raise PermissionDeniedError(message="只有项目创建人或管理员可以删除该项目")
+        self._repo.delete_project(project_id)
+        self._audit(
+            auth=auth,
+            action="project.delete",
+            entity_type="project_instance",
+            entity_public_id=project_id,
+            summary=f"Deleted project {existing.name}",
+            correlation_id=correlation_id,
+            request_id=request_id,
+        )
 
     # ---------------------------------------------- stage deposits & reuse
 

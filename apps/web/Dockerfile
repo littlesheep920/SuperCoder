@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /web
 COPY apps/web/package.json apps/web/package-lock.json ./
 # `npm ci` installs exactly the lockfile, so image builds are reproducible.

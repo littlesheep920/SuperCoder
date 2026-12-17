@@ -19,6 +19,9 @@ const templates = ref<WorkflowTemplateItem[]>([]);
 const builtinTemplateId = ref<string>("");
 const projects = ref<ProjectInstanceItem[]>([]);
 const scopeFilter = ref<"all" | "builtin" | "custom">("all");
+const showArchived = ref(false);
+const confirmDeleteId = ref<string | null>(null);
+const deleting = ref(false);
 const selectedProject = ref<ProjectInstanceItem | null>(null);
 const stagePool = ref<StageDepositedResource[]>([]);
 const publishedResources = ref<ResourceSummary[]>([]);
@@ -55,14 +58,20 @@ function isBuiltinProject(p: ProjectInstanceItem | null | undefined): boolean {
   return p.template?.category === "builtin_fixed" || p.template_name === "标准研发流程";
 }
 
+const visibleProjects = computed(() =>
+  showArchived.value ? projects.value : projects.value.filter((p) => p.status !== "archived"),
+);
+
+const archivedCount = computed(() => projects.value.filter((p) => p.status === "archived").length);
+
 const filteredProjects = computed(() => {
-  if (scopeFilter.value === "builtin") return projects.value.filter((p) => isBuiltinProject(p));
-  if (scopeFilter.value === "custom") return projects.value.filter((p) => !isBuiltinProject(p));
-  return projects.value;
+  if (scopeFilter.value === "builtin") return visibleProjects.value.filter((p) => isBuiltinProject(p));
+  if (scopeFilter.value === "custom") return visibleProjects.value.filter((p) => !isBuiltinProject(p));
+  return visibleProjects.value;
 });
 
-const builtinCount = computed(() => projects.value.filter((p) => isBuiltinProject(p)).length);
-const customCount = computed(() => projects.value.filter((p) => !isBuiltinProject(p)).length);
+const builtinCount = computed(() => visibleProjects.value.filter((p) => isBuiltinProject(p)).length);
+const customCount = computed(() => visibleProjects.value.filter((p) => !isBuiltinProject(p)).length);
 
 function goStandardFlow(projectId: string) {
   void router.push({ path: "/standard-flow", query: { project_id: projectId } });
@@ -244,6 +253,40 @@ async function depositToStage() {
   }
 }
 
+async function toggleArchiveProject() {
+  if (!selectedProject.value) return;
+  error.value = "";
+  notice.value = "";
+  const nextStatus = selectedProject.value.status === "archived" ? "active" : "archived";
+  try {
+    selectedProject.value = await api.advanceProjectStage(selectedProject.value.project_id, {
+      status: nextStatus,
+    });
+    notice.value = nextStatus === "archived" ? "项目已归档" : "项目已恢复为进行中";
+    await loadAll();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  }
+}
+
+async function confirmAndDeleteProject(projectId: string) {
+  error.value = "";
+  notice.value = "";
+  deleting.value = true;
+  try {
+    const targetName = selectedProject.value?.name ?? "";
+    await api.deleteProject(projectId);
+    confirmDeleteId.value = null;
+    selectedProject.value = null;
+    notice.value = `已删除项目「${targetName}」`;
+    await loadAll();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    deleting.value = false;
+  }
+}
+
 function goCreateNewAsset() {
   void router.push("/register/draft");
 }
@@ -297,8 +340,12 @@ onMounted(() => void loadAll());
     <div class="layout">
       <!-- Left: Project list -->
       <div class="card">
-        <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 8px">
+        <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; flex-wrap: wrap">
           <h3 style="margin: 0">全部项目（{{ filteredProjects.length }}）</h3>
+          <label v-if="archivedCount > 0" class="muted small" style="display: inline-flex; align-items: center; gap: 4px">
+            <input type="checkbox" v-model="showArchived" />
+            含已归档 ({{ archivedCount }})
+          </label>
         </div>
         <div class="scope-tabs">
           <button
@@ -306,7 +353,7 @@ onMounted(() => void loadAll());
             :class="['scope-pill', scopeFilter === 'all' ? 'active' : '']"
             @click="scopeFilter = 'all'"
           >
-            全部 ({{ projects.length }})
+            全部 ({{ visibleProjects.length }})
           </button>
           <button
             type="button"
@@ -361,14 +408,47 @@ onMounted(() => void loadAll());
                 <span v-if="selectedProject.description"> · {{ selectedProject.description }}</span>
               </p>
             </div>
-            <button
-              v-if="isBuiltinProject(selectedProject)"
-              type="button"
-              class="primary small-btn"
-              @click="goStandardFlow(selectedProject.project_id)"
-            >
-              进入标准研发 AI 工作台 →
-            </button>
+            <div class="row" style="gap: 6px; flex-wrap: wrap">
+              <button
+                v-if="isBuiltinProject(selectedProject)"
+                type="button"
+                class="primary small-btn"
+                @click="goStandardFlow(selectedProject.project_id)"
+              >
+                进入标准研发 AI 工作台 →
+              </button>
+              <button
+                v-if="can('workflow:manage')"
+                type="button"
+                class="small-btn"
+                @click="toggleArchiveProject"
+              >
+                {{ selectedProject.status === "archived" ? "取消归档" : "归档" }}
+              </button>
+              <template v-if="can('workflow:manage')">
+                <template v-if="confirmDeleteId === selectedProject.project_id">
+                  <button
+                    type="button"
+                    class="small-btn danger-btn"
+                    :disabled="deleting"
+                    @click="confirmAndDeleteProject(selectedProject.project_id)"
+                  >
+                    {{ deleting ? "删除中…" : "确认删除" }}
+                  </button>
+                  <button type="button" class="small-btn" @click="confirmDeleteId = null">
+                    取消
+                  </button>
+                </template>
+                <button
+                  v-else
+                  type="button"
+                  class="small-btn danger-outline"
+                  @click="confirmDeleteId = selectedProject.project_id"
+                >
+                  删除
+                </button>
+              </template>
+            </div>
           </div>
 
           <!-- Stage progress bar -->
@@ -665,6 +745,15 @@ onMounted(() => void loadAll());
   background: var(--accent-soft);
   color: var(--accent);
   border-color: var(--accent);
+}
+button.danger-outline {
+  color: var(--danger);
+  border-color: rgba(185, 28, 28, 0.45);
+}
+button.danger-btn {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
 }
 @media (max-width: 1240px) {
   .grid-2 {

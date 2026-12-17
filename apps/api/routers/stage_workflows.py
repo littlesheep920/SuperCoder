@@ -264,6 +264,21 @@ def advance_project_stage(
     )
 
 
+@router.delete("/projects/{project_id}", status_code=204)
+def delete_project(
+    project_id: str,
+    container: Container = Depends(get_container),
+    auth: AuthContext = Depends(get_auth),
+    context=Depends(get_context),
+):
+    _service(container).delete_project(
+        auth=auth,
+        project_id=project_id,
+        correlation_id=context.correlation_id,
+        request_id=context.request_id,
+    )
+
+
 @router.get("/projects/{project_id}/stages/{stage_id}/reuse")
 def list_stage_reuses(
     project_id: str,

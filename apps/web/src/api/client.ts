@@ -542,6 +542,9 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  deleteProject: (projectId: string) =>
+    request<void>(`/projects/${projectId}`, { method: "DELETE" }),
+
   recordStageReuse: (
     projectId: string,
     stageId: string,

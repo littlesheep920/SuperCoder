@@ -1,0 +1,17 @@
+.git
+.github
+.githooks
+.env
+*.log
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/node_modules
+apps/web/dist
+apps/web/.vite
+apps/web/.tmp-build
+apps/web/screenshots
+docs/images
+evals/results/stage2-retrieval-*
+evals/results/AFTER-CACHE-*
+tests

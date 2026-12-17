@@ -248,6 +248,60 @@ class StageWorkflowApiTests(unittest.TestCase):
         self.assertEqual([p["name"] for p in builtin_projs], ["标准项目A"])
         self.assertEqual([p["name"] for p in custom_projs], ["自定义项目B"])
 
+    def test_delete_project_rbac_and_template_guard_and_health_tables_parity(self) -> None:
+        import pathlib
+        import re
+        from apps.api.db.health import _EXPECTED_TABLES
+
+        # 1. All SQL migration tables must be checked by /v1/health
+        sql_tables: set[str] = set()
+        for path in sorted(pathlib.Path("infra/migrations").glob("*.sql")):
+            if path.is_file():
+                sql_tables.update(
+                    re.findall(
+                        r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_]+)",
+                        path.read_text(encoding="utf-8"),
+                        re.I,
+                    )
+                )
+        self.assertEqual(set(_EXPECTED_TABLES), sql_tables)
+
+        # 2. Create custom template + project owned by engineer
+        tpl = self.client.post(
+            "/v1/workflow-templates",
+            json={"name": "待清理模板", "stages": [{"title": "阶段一"}]},
+            headers=_ENGINEER,
+        ).json()
+        proj = self.client.post(
+            "/v1/projects",
+            json={"template_id": tpl["template_id"], "name": "待删除测试项目", "description": ""},
+            headers=_ENGINEER,
+        ).json()
+        pid = proj["project_id"]
+
+        # Template cannot be deleted while it still has projects (returns 422 instead of 500)
+        tpl_blocked = self.client.delete(
+            f"/v1/workflow-templates/{tpl['template_id']}", headers=_ENGINEER
+        )
+        self.assertEqual(tpl_blocked.status_code, 422)
+
+        # Readonly member & non-creator engineer cannot delete project
+        self.assertEqual(self.client.delete(f"/v1/projects/{pid}", headers=_MEMBER).status_code, 403)
+        self.assertEqual(
+            self.client.delete(
+                f"/v1/projects/{pid}", headers={"Authorization": "Bearer dev-owner-token"}
+            ).status_code,
+            403,
+        )
+
+        # Creator or admin can delete project, and afterwards template deletes cleanly
+        del_proj = self.client.delete(f"/v1/projects/{pid}", headers=_ADMIN)
+        self.assertEqual(del_proj.status_code, 204, del_proj.text)
+        self.assertEqual(self.client.get(f"/v1/projects/{pid}", headers=_ENGINEER).status_code, 404)
+
+        del_tpl = self.client.delete(f"/v1/workflow-templates/{tpl['template_id']}", headers=_ENGINEER)
+        self.assertEqual(del_tpl.status_code, 204, del_tpl.text)
+
 
 if __name__ == "__main__":
     unittest.main()

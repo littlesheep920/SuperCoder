@@ -139,7 +139,12 @@ def main() -> int:
         rid = draft_ws["created_resource"]["resource_id"]
         st_get, res_detail = _req("GET", f"/resources/{rid}")
         assert st_get == 200 and res_detail["resource_id"] == rid, res_detail
-        print(f"[PASS] 8. Materialized extracted asset as real draft resource {rid} ({assets[0]['kind']}/{draft_ws['created_resource']['slug']})")
+        st_del, _ = _req("DELETE", f"/resources/{rid}")
+        assert st_del == 204
+        print(
+            f"[PASS] 8. Materialized & cleanly withdrew draft resource {rid} "
+            f"({assets[0]['kind']}/{draft_ws['created_resource']['slug']})"
+        )
     else:
         print("[PASS] 8. Skipped draft commit (managed Git is read-only)")
 

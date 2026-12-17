@@ -37,6 +37,8 @@ const showCreate = ref(false);
 const formName = ref("");
 const formDescription = ref("");
 const creating = ref(false);
+const confirmDelete = ref(false);
+const deletingProject = ref(false);
 
 // Stage-priority resource search
 const searchQuery = ref("");
@@ -346,6 +348,26 @@ function goUploadResource() {
   void router.push("/register");
 }
 
+async function deleteCurrentProject() {
+  if (!selectedProject.value) return;
+  error.value = "";
+  notice.value = "";
+  deletingProject.value = true;
+  try {
+    const targetId = selectedProject.value.project_id;
+    const targetName = selectedProject.value.name;
+    await api.deleteProject(targetId);
+    confirmDelete.value = false;
+    selectedProject.value = null;
+    notice.value = `已删除项目「${targetName}」`;
+    await loadAll();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    deletingProject.value = false;
+  }
+}
+
 onMounted(() => void loadAll());
 </script>
 
@@ -368,9 +390,27 @@ onMounted(() => void loadAll());
         <span v-else class="muted small">暂无项目</span>
         <span v-if="selectedProject?.status === 'completed'" class="score-pill">已结项</span>
       </div>
-      <button v-if="can('workflow:manage')" class="primary" @click="showCreate = !showCreate">
-        {{ showCreate ? "取消" : "+ 新建项目" }}
-      </button>
+      <div class="row" style="gap: 8px; flex-wrap: wrap">
+        <template v-if="can('workflow:manage') && selectedProject">
+          <template v-if="confirmDelete">
+            <button
+              type="button"
+              class="small-btn danger-btn"
+              :disabled="deletingProject"
+              @click="deleteCurrentProject"
+            >
+              {{ deletingProject ? "删除中…" : "确认删除" }}
+            </button>
+            <button type="button" class="small-btn" @click="confirmDelete = false">取消</button>
+          </template>
+          <button v-else type="button" class="small-btn danger-outline" @click="confirmDelete = true">
+            删除项目
+          </button>
+        </template>
+        <button v-if="can('workflow:manage')" class="primary" @click="showCreate = !showCreate">
+          {{ showCreate ? "取消" : "+ 新建项目" }}
+        </button>
+      </div>
     </div>
 
     <p v-if="error" class="error">{{ error }}</p>
@@ -959,5 +999,14 @@ onMounted(() => void loadAll());
   background: var(--surface-2);
   font-size: 12.5px;
   line-height: 1.5;
+}
+button.danger-outline {
+  color: var(--danger);
+  border-color: rgba(185, 28, 28, 0.45);
+}
+button.danger-btn {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
 }
 </style>

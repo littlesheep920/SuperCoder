@@ -202,6 +202,7 @@ class StageWorkflowRepository(Protocol):
     def update_project_stage(
         self, project_id: str, *, current_stage_id: str | None, status: str, updated_at: datetime
     ) -> ProjectInstanceRecord: ...
+    def delete_project(self, project_id: str) -> None: ...
 
     def bind_resource(self, binding: StageResourceBindingRecord) -> StageResourceBindingRecord: ...
     def unbind_resource(self, stage_id: str, resource_id: str) -> None: ...
@@ -304,6 +305,15 @@ class MemoryStageWorkflowRepository:
         )
         self._projects[project_id] = updated
         return updated
+
+    def delete_project(self, project_id: str) -> None:
+        if project_id not in self._projects:
+            raise NotFoundError("project not found")
+        del self._projects[project_id]
+        self._reuses = [e for e in self._reuses if e.project_id != project_id]
+        for key, b in list(self._bindings.items()):
+            if b.source_project_id == project_id:
+                self._bindings[key] = replace(b, source_project_id=None, source_project_name=None)
 
     def bind_resource(self, binding: StageResourceBindingRecord) -> StageResourceBindingRecord:
         src_name = binding.source_project_name
@@ -608,6 +618,16 @@ class SqlStageWorkflowRepository:
             row.updated_at = updated_at
             session.commit()
             return self._to_project(session, row)
+
+    def delete_project(self, project_id: str) -> None:
+        with self._session_factory() as session:
+            row = session.execute(
+                select(ProjectInstance).where(ProjectInstance.public_id == project_id)
+            ).scalar_one_or_none()
+            if row is None:
+                raise NotFoundError("project not found")
+            session.delete(row)
+            session.commit()
 
     def bind_resource(self, binding: StageResourceBindingRecord) -> StageResourceBindingRecord:
         with self._session_factory() as session:
